@@ -87,15 +87,15 @@ export function DashboardView({
     kpis.push({
       key: 'exp',
       label: 'Expected revenue',
-      value: compactMoney(f.weighted, cur),
-      detail: `Weighted from ${f.open.length} open leads`,
+      value: compactMoney(f.expectedTotal, cur),
+      detail: `Quote ${compactMoney(f.quoteSharedVal, cur)} · Near ${compactMoney(f.nearClosingVal, cur)} · Dev/Inst ${compactMoney(f.devInstallVal, cur)}`,
       color: '#5856d6',
     });
     kpis.push({
       key: 'rec',
       label: 'Payments received',
       value: compactMoney(f.rec, cur),
-      detail: `${compactMoney(f.out, cur)} still outstanding`,
+      detail: 'From lead payments only',
       color: '#30b14c',
     });
   }

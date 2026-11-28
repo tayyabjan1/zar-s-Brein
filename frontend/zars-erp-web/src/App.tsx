@@ -594,43 +594,51 @@ export default function App() {
     });
 
   const openNewPayment = (leadId?: string) => {
-    const l = leadId ? data.leads.find((x) => x.id === leadId) : null;
+    if (!data.leads.length) {
+      showToast('Add a lead first — payments can only be recorded for leads.');
+      return;
+    }
+    const targetLeadId = leadId || data.leads[0]?.id || '';
+    const l = data.leads.find((x) => x.id === targetLeadId) || null;
     setSheet({
-      title: 'Record payment',
+      title: 'Record lead payment',
       fields: [
         {
           k: 'leadId',
-          label: 'Client',
+          label: 'Lead / Client',
           type: 'select',
-          opts: [['', 'Other / not a lead'], ...data.leads.map((x): [string, string] => [x.id, x.company])],
+          req: true,
+          opts: data.leads.map((x): [string, string] => [x.id, x.company]),
           full: true,
         },
-        { k: 'amount', label: `Amount (${cur})`, type: 'number' },
+        { k: 'amount', label: `Amount (${cur})`, type: 'number', req: true },
         { k: 'date', label: 'Date', type: 'date' },
-        { k: 'method', label: 'Method', type: 'select', opts: ['Bank transfer', 'Cheque', 'Cash', 'Card'] },
-        { k: 'clientName', label: 'Client name (if not a lead)' },
+        { k: 'method', label: 'Method', type: 'select', opts: ['Bank transfer', 'Cheque', 'Cash', 'Card'], full: true },
         { k: 'attachmentData', label: 'Payment receipt / attachment (Image or PDF)', type: 'file', accept: 'image/*,.pdf', full: true },
       ],
       initial: {
-        leadId: leadId || '',
+        leadId: targetLeadId,
         date: todayIso(),
         amount: l ? Math.max(0, l.value - paidForLead(data, l.id)) : 0,
         method: 'Bank transfer',
-        clientName: '',
         attachmentData: '',
         attachmentDataName: '',
       },
       onSave: async (v) => {
+        if (!String(v.leadId)) {
+          showToast('Select a lead to record payment.');
+          return;
+        }
         if (!Number(v.amount)) {
           showToast('Enter an amount greater than zero');
           return;
         }
         await api.createPayment({
-          leadId: String(v.leadId) || null,
+          leadId: String(v.leadId),
           amount: Number(v.amount),
           date: String(v.date) || todayIso(),
           method: String(v.method),
-          clientName: String(v.clientName),
+          clientName: '',
           attachmentName: String(v.attachmentDataName || ''),
           attachmentData: String(v.attachmentData || ''),
         });

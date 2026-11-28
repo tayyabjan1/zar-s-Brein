@@ -44,17 +44,12 @@ export function FinanceView({
       const v = data.expenses.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0);
       return { name: c, color: EXP_COLORS[c], value: v, fmt: compactMoney(v, cur) };
     });
-    const openStages = data.stages.filter((s) => s.kind === 'open');
-    const mx = Math.max(
-      1,
-      ...openStages.map((s) => data.leads.filter((l) => l.stageId === s.id).reduce((acc, l) => acc + l.value, 0))
-    );
 
     const cashSeries = [
       {
         name: 'Received',
         color: '#30b14c',
-        values: m.map(([k]) => data.payments.filter((p) => p.date.startsWith(k)).reduce((s, p) => s + p.amount, 0)),
+        values: m.map(([k]) => data.payments.filter((p) => !!p.leadId && p.date.startsWith(k)).reduce((s, p) => s + p.amount, 0)),
       },
       {
         name: 'Expenses',
@@ -63,63 +58,51 @@ export function FinanceView({
       },
     ];
 
+    const expectedBreakdown = [
+      { label: 'Quotation shared', val: f.quoteSharedVal, color: '#5856d6' },
+      { label: 'Near closing', val: f.nearClosingVal, color: '#ff9f0a' },
+      { label: 'Development / Installation', val: f.devInstallVal, color: '#0a84ff' },
+    ];
+    const maxExpBar = Math.max(1, ...expectedBreakdown.map((x) => x.val));
+
     return (
       <>
         <div className="grid g4">
-          <KpiCard
-            label="Expected revenue"
-            value={compactMoney(f.weighted, cur)}
-            detail={`${compactMoney(f.pipeline, cur)} open pipeline × stage probability`}
-            color="#5856d6"
-            index={0}
-          />
-          <KpiCard
-            label="Closings booked"
-            value={compactMoney(f.booked, cur)}
-            detail={`${f.won.length} deals won`}
-            color="#34c759"
-            index={1}
-          />
-          <KpiCard
-            label="Installations done"
-            value={compactMoney(f.installs.reduce((s, l) => s + l.value, 0), cur)}
-            detail={`${f.installs.length} sites`}
-            color="#0a84ff"
-            index={2}
-          />
+          <div className="card kpi rise hov" style={{ ['--i' as string]: 0 }}>
+            <div className="l">
+              <i className="dot" style={{ ['--c' as string]: '#5856d6' }} />
+              Expected revenue
+            </div>
+            <div className="v">{compactMoney(f.expectedTotal, cur)}</div>
+            <div style={{ display: 'grid', gap: 3, marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--line)', fontSize: 12 }}>
+              {expectedBreakdown.map((b) => (
+                <div key={b.label} className="row" style={{ gap: 6 }}>
+                  <i className="dot" style={{ ['--c' as string]: b.color, width: 6, height: 6 }} />
+                  <span className="muted" style={{ flex: 1 }}>{b.label}</span>
+                  <span style={{ fontWeight: 600 }}>{compactMoney(b.val, cur)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
           <KpiCard
             label="Payments received"
             value={compactMoney(f.rec, cur)}
-            detail={`${compactMoney(f.out, cur)} outstanding`}
+            detail="From lead payments only"
             color="#28a745"
-            index={3}
+            index={1}
           />
-          <KpiCard label="Expenses" value={compactMoney(f.exp, cur)} detail="Last 6 months" color="#ff9f0a" index={4} />
+          <KpiCard label="Expenses" value={compactMoney(f.exp, cur)} detail="Total expenses" color="#ff9f0a" index={2} />
           <KpiCard
             label="Net cash"
             value={compactMoney(f.net, cur)}
             detail={f.net >= 0 ? <span className="up">Positive</span> : <span className="dn">Negative</span>}
             color="#8e8e93"
-            index={5}
-          />
-          <KpiCard
-            label="Marketing spent"
-            value={compactMoney(f.mSpent, cur)}
-            detail={`of ${compactMoney(f.mBudget, cur)} budget`}
-            color="#ff2d55"
-            index={6}
-          />
-          <KpiCard
-            label="Cost per lead"
-            value={compactMoney(f.mSpent / Math.max(1, f.mLeads), cur)}
-            detail={`${f.mLeads} marketing leads`}
-            color="#af52de"
-            index={7}
+            index={3}
           />
         </div>
 
         <div className="grid g21" style={{ marginTop: 16 }}>
-          <div className="card rise" style={{ ['--i' as string]: 8 }}>
+          <div className="card rise" style={{ ['--i' as string]: 4 }}>
             <h3>
               Received vs expenses
               <span className="lg">
@@ -136,7 +119,7 @@ export function FinanceView({
             <ColumnChart labels={m.map((x) => x[1])} series={cashSeries} cur={cur} />
           </div>
 
-          <div className="card rise" style={{ ['--i' as string]: 9 }}>
+          <div className="card rise" style={{ ['--i' as string]: 5 }}>
             <h3>Expenses by category</h3>
             <div className="row" style={{ gap: 18, flexWrap: 'wrap' }}>
               <DonutChart parts={cats} center={compactMoney(f.exp, cur)} sublabel="total" />
@@ -147,26 +130,24 @@ export function FinanceView({
           </div>
         </div>
 
-        <div className="card rise" style={{ ['--i' as string]: 10, marginTop: 16 }}>
-          <h3>Expected revenue by stage</h3>
+        <div className="card rise" style={{ ['--i' as string]: 6, marginTop: 16 }}>
+          <h3>
+            Expected revenue breakdown
+            <span className="sp" />
+            <span style={{ fontWeight: 700, color: 'var(--ink)' }}>Total: {money(f.expectedTotal, cur)}</span>
+          </h3>
           <div className="pipe">
-            {openStages.map((s) => {
-              const v = data.leads.filter((l) => l.stageId === s.id).reduce((acc, l) => acc + l.value, 0);
-              return (
-                <div key={s.id} className="pr">
-                  <span className="row">
-                    <i className="dot" style={{ ['--c' as string]: s.color }} />
-                    {s.name}
-                  </span>
-                  <ProgressBar pct={(v / mx) * 100} color={s.color} />
-                  <span className="num">{compactMoney((v * s.probability) / 100, cur)}</span>
-                </div>
-              );
-            })}
+            {expectedBreakdown.map((b) => (
+              <div key={b.label} className="pr" style={{ gridTemplateColumns: '180px minmax(0,1fr) 100px' }}>
+                <span className="row">
+                  <i className="dot" style={{ ['--c' as string]: b.color }} />
+                  {b.label}
+                </span>
+                <ProgressBar pct={(b.val / maxExpBar) * 100} color={b.color} />
+                <span className="num">{compactMoney(b.val, cur)}</span>
+              </div>
+            ))}
           </div>
-          <p className="sm muted" style={{ margin: '10px 0 0' }}>
-            Bar length is full deal value; the figure on the right is weighted by the stage's probability.
-          </p>
         </div>
       </>
     );
@@ -174,7 +155,7 @@ export function FinanceView({
 
   if (sub === 'income') {
     const rcv = f.won.map((l) => ({ l, p: paidForLead(data, l.id) })).filter((x) => x.p < x.l.value);
-    const sortedPayments = [...data.payments].sort((a, b) => (a.date < b.date ? 1 : -1));
+    const sortedPayments = data.payments.filter((p) => !!p.leadId).sort((a, b) => (a.date < b.date ? 1 : -1));
     return (
       <div className="grid g12">
         <div className="card rise">

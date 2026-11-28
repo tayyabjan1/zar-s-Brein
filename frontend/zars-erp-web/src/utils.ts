@@ -224,10 +224,29 @@ export function calcQuoteTotals(q: Quotation) {
 export function calcFinance(data: WorkspaceData) {
   const open = data.leads.filter((l) => getStage(data, l.stageId).kind === 'open');
   const won = data.leads.filter((l) => isLeadWon(data, l));
-  const weighted = open.reduce((s, l) => s + (l.value * getStage(data, l.stageId).probability) / 100, 0);
+
+  let quoteSharedVal = 0;
+  let nearClosingVal = 0;
+  let devInstallVal = 0;
+  for (const l of data.leads) {
+    const st = getStage(data, l.stageId);
+    if (st.kind === 'lost') continue;
+    const nm = (st.name || '').toLowerCase();
+    const tg = (st.tag || '').toLowerCase();
+    if (tg === 'quote' || nm.includes('quotation') || nm.includes('quote')) {
+      quoteSharedVal += l.value;
+    } else if (nm.includes('near') || (nm.includes('closing') && st.kind === 'open')) {
+      nearClosingVal += l.value;
+    } else if (tg === 'install' || nm.includes('develop') || nm.includes('install')) {
+      devInstallVal += l.value;
+    }
+  }
+  const expectedTotal = quoteSharedVal + nearClosingVal + devInstallVal;
+
   const pipeline = open.reduce((s, l) => s + l.value, 0);
   const booked = won.reduce((s, l) => s + l.value, 0);
-  const rec = data.payments.reduce((s, p) => s + p.amount, 0);
+  const leadPayments = data.payments.filter((p) => !!p.leadId);
+  const rec = leadPayments.reduce((s, p) => s + p.amount, 0);
   const exp = data.expenses.reduce((s, e) => s + e.amount, 0);
   const out = Math.max(
     0,
@@ -237,7 +256,25 @@ export function calcFinance(data: WorkspaceData) {
   const mBudget = data.channels.reduce((s, c) => s + c.budget, 0);
   const mSpent = data.channels.reduce((s, c) => s + c.spent, 0);
   const mLeads = data.channels.reduce((s, c) => s + c.leadsGenerated, 0);
-  return { open, won, weighted, pipeline, booked, rec, exp, out, net: rec - exp, installs, mBudget, mSpent, mLeads };
+  return {
+    open,
+    won,
+    weighted: expectedTotal,
+    expectedTotal,
+    quoteSharedVal,
+    nearClosingVal,
+    devInstallVal,
+    pipeline,
+    booked,
+    rec,
+    exp,
+    out,
+    net: rec - exp,
+    installs,
+    mBudget,
+    mSpent,
+    mLeads,
+  };
 }
 
 export function goalValue(data: WorkspaceData, g: Goal): number {
