@@ -1,0 +1,4 @@
+zarsbrain.zarstech.com {
+    encode gzip zstd
+    reverse_proxy zars-brain:5270
+}

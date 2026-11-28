@@ -1,0 +1,33 @@
+services:
+  zars-brain:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zars-brain-app
+    restart: unless-stopped
+    environment:
+      - ASPNETCORE_URLS=http://0.0.0.0:5270
+      - ASPNETCORE_ENVIRONMENT=Production
+    volumes:
+      - zars_brain_data:/app/data
+    expose:
+      - "5270"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: zars-brain-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - zars-brain
+
+volumes:
+  zars_brain_data:
+  caddy_data:
+  caddy_config:

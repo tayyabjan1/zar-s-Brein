@@ -45,6 +45,9 @@ export function getApiBase(): string {
   if (onLocalhost) {
     return 'http://localhost:5270';
   }
+  if (import.meta.env.VITE_SAME_ORIGIN_API === 'true' && typeof window !== 'undefined') {
+    return window.location.origin;
+  }
   return '';
 }
 
