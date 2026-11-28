@@ -1,3 +1,4 @@
+import { localBackend } from './localBackend';
 import type {
   Expense,
   Goal,
@@ -19,7 +20,12 @@ const API_URL_KEY = 'zars-erp-api-url';
 const TOKEN_KEY = 'zars-erp-auth-token';
 
 export function getApiBase(): string {
-  return localStorage.getItem(API_URL_KEY) || 'http://localhost:5270';
+  const saved = localStorage.getItem(API_URL_KEY);
+  if (saved) return saved;
+  if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+    return 'http://localhost:5270';
+  }
+  return '';
 }
 
 export function setApiBase(url: string) {
@@ -39,6 +45,8 @@ export function setAuthToken(token: string | null, remember = true) {
     (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
   }
 }
+
+const isLocalMode = () => !getApiBase();
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getAuthToken();
@@ -65,94 +73,123 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  getWorkspace: () => req<WorkspaceData>('/workspace'),
-  resetWorkspace: () => req<WorkspaceData>('/workspace/reset', { method: 'POST' }),
+  getWorkspace: () => (isLocalMode() ? localBackend.getWorkspace() : req<WorkspaceData>('/workspace')),
+  resetWorkspace: () => (isLocalMode() ? localBackend.resetWorkspace() : req<WorkspaceData>('/workspace/reset', { method: 'POST' })),
   updateSettings: (s: WorkspaceSettings) =>
-    req<WorkspaceSettings>('/workspace/settings', { method: 'PUT', body: JSON.stringify(s) }),
+    isLocalMode() ? localBackend.updateSettings(s) : req<WorkspaceSettings>('/workspace/settings', { method: 'PUT', body: JSON.stringify(s) }),
 
   // Projects & Milestones
-  createProject: (p: Partial<Project>) => req<Project>('/projects', { method: 'POST', body: JSON.stringify(p) }),
+  createProject: (p: Partial<Project>) =>
+    isLocalMode() ? localBackend.createProject(p) : req<Project>('/projects', { method: 'POST', body: JSON.stringify(p) }),
   addMilestone: (projectId: string, m: { name: string; dueDate: string }) =>
-    req('/projects/' + projectId + '/milestones', { method: 'POST', body: JSON.stringify(m) }),
-  toggleMilestone: (id: string) => req(`/milestones/${id}/toggle`, { method: 'PATCH' }),
+    isLocalMode() ? localBackend.addMilestone(projectId, m) : req('/projects/' + projectId + '/milestones', { method: 'POST', body: JSON.stringify(m) }),
+  toggleMilestone: (id: string) =>
+    isLocalMode() ? localBackend.toggleMilestone(id) : req(`/milestones/${id}/toggle`, { method: 'PATCH' }),
 
   // Tasks
-  createTask: (t: Partial<ProjectTask>) => req<ProjectTask>('/tasks', { method: 'POST', body: JSON.stringify(t) }),
+  createTask: (t: Partial<ProjectTask>) =>
+    isLocalMode() ? localBackend.createTask(t) : req<ProjectTask>('/tasks', { method: 'POST', body: JSON.stringify(t) }),
   updateTask: (id: string, t: ProjectTask) =>
-    req<ProjectTask>(`/tasks/${id}`, { method: 'PUT', body: JSON.stringify(t) }),
-  deleteTask: (id: string) => req<void>(`/tasks/${id}`, { method: 'DELETE' }),
+    isLocalMode() ? localBackend.updateTask(id, t) : req<ProjectTask>(`/tasks/${id}`, { method: 'PUT', body: JSON.stringify(t) }),
+  deleteTask: (id: string) =>
+    isLocalMode() ? localBackend.deleteTask(id) : req<void>(`/tasks/${id}`, { method: 'DELETE' }),
   addSubtask: (taskId: string, title: string) =>
-    req(`/tasks/${taskId}/subtasks`, { method: 'POST', body: JSON.stringify({ title }) }),
-  toggleSubtask: (id: number) => req(`/subtasks/${id}/toggle`, { method: 'PATCH' }),
-  deleteSubtask: (id: number) => req<void>(`/subtasks/${id}`, { method: 'DELETE' }),
+    isLocalMode() ? localBackend.addSubtask(taskId, title) : req(`/tasks/${taskId}/subtasks`, { method: 'POST', body: JSON.stringify({ title }) }),
+  toggleSubtask: (id: number) =>
+    isLocalMode() ? localBackend.toggleSubtask(id) : req(`/subtasks/${id}/toggle`, { method: 'PATCH' }),
+  deleteSubtask: (id: number) =>
+    isLocalMode() ? localBackend.deleteSubtask(id) : req<void>(`/subtasks/${id}`, { method: 'DELETE' }),
   addTaskLog: (taskId: string, dto: { enteredById: string; forMemberId: string; progressPct: number; note: string }) =>
-    req(`/tasks/${taskId}/logs`, { method: 'POST', body: JSON.stringify(dto) }),
+    isLocalMode() ? localBackend.addTaskLog(taskId, dto) : req(`/tasks/${taskId}/logs`, { method: 'POST', body: JSON.stringify(dto) }),
 
   // Leads & Stages
-  createLead: (l: Partial<Lead>) => req<Lead>('/leads', { method: 'POST', body: JSON.stringify(l) }),
-  updateLead: (id: string, l: Lead) => req<Lead>(`/leads/${id}`, { method: 'PUT', body: JSON.stringify(l) }),
-  deleteLead: (id: string) => req<void>(`/leads/${id}`, { method: 'DELETE' }),
+  createLead: (l: Partial<Lead>) =>
+    isLocalMode() ? localBackend.createLead(l) : req<Lead>('/leads', { method: 'POST', body: JSON.stringify(l) }),
+  updateLead: (id: string, l: Lead) =>
+    isLocalMode() ? localBackend.updateLead(id, l) : req<Lead>(`/leads/${id}`, { method: 'PUT', body: JSON.stringify(l) }),
+  deleteLead: (id: string) =>
+    isLocalMode() ? localBackend.deleteLead(id) : req<void>(`/leads/${id}`, { method: 'DELETE' }),
   addLeadNote: (id: string, text: string) =>
-    req(`/leads/${id}/notes`, { method: 'POST', body: JSON.stringify({ text }) }),
+    isLocalMode() ? localBackend.addLeadNote(id, text) : req(`/leads/${id}/notes`, { method: 'POST', body: JSON.stringify({ text }) }),
 
-  createStage: (s: Partial<LeadStage>) => req<LeadStage>('/stages', { method: 'POST', body: JSON.stringify(s) }),
+  createStage: (s: Partial<LeadStage>) =>
+    isLocalMode() ? localBackend.createStage(s) : req<LeadStage>('/stages', { method: 'POST', body: JSON.stringify(s) }),
   updateStage: (id: string, s: LeadStage) =>
-    req<LeadStage>(`/stages/${id}`, { method: 'PUT', body: JSON.stringify(s) }),
+    isLocalMode() ? localBackend.updateStage(id, s) : req<LeadStage>(`/stages/${id}`, { method: 'PUT', body: JSON.stringify(s) }),
   reorderStages: (stageIds: string[]) =>
-    req<LeadStage[]>('/stages/reorder', { method: 'PUT', body: JSON.stringify({ stageIds }) }),
-  deleteStage: (id: string) => req<void>(`/stages/${id}`, { method: 'DELETE' }),
+    isLocalMode() ? localBackend.reorderStages(stageIds) : req<LeadStage[]>('/stages/reorder', { method: 'PUT', body: JSON.stringify({ stageIds }) }),
+  deleteStage: (id: string) =>
+    isLocalMode() ? localBackend.deleteStage(id) : req<void>(`/stages/${id}`, { method: 'DELETE' }),
 
   // Finance
-  createPayment: (p: Partial<Payment>) => req<Payment>('/payments', { method: 'POST', body: JSON.stringify(p) }),
-  deletePayment: (id: string) => req<void>(`/payments/${id}`, { method: 'DELETE' }),
+  createPayment: (p: Partial<Payment>) =>
+    isLocalMode() ? localBackend.createPayment(p) : req<Payment>('/payments', { method: 'POST', body: JSON.stringify(p) }),
+  deletePayment: (id: string) =>
+    isLocalMode() ? localBackend.deletePayment(id) : req<void>(`/payments/${id}`, { method: 'DELETE' }),
 
-  createExpense: (e: Partial<Expense>) => req<Expense>('/expenses', { method: 'POST', body: JSON.stringify(e) }),
+  createExpense: (e: Partial<Expense>) =>
+    isLocalMode() ? localBackend.createExpense(e) : req<Expense>('/expenses', { method: 'POST', body: JSON.stringify(e) }),
   updateExpense: (id: string, e: Expense) =>
-    req<Expense>(`/expenses/${id}`, { method: 'PUT', body: JSON.stringify(e) }),
-  deleteExpense: (id: string) => req<void>(`/expenses/${id}`, { method: 'DELETE' }),
+    isLocalMode() ? localBackend.updateExpense(id, e) : req<Expense>(`/expenses/${id}`, { method: 'PUT', body: JSON.stringify(e) }),
+  deleteExpense: (id: string) =>
+    isLocalMode() ? localBackend.deleteExpense(id) : req<void>(`/expenses/${id}`, { method: 'DELETE' }),
 
   createChannel: (c: Partial<MarketingChannel>) =>
-    req<MarketingChannel>('/channels', { method: 'POST', body: JSON.stringify(c) }),
+    isLocalMode() ? localBackend.createChannel(c) : req<MarketingChannel>('/channels', { method: 'POST', body: JSON.stringify(c) }),
   updateChannel: (id: string, c: MarketingChannel) =>
-    req<MarketingChannel>(`/channels/${id}`, { method: 'PUT', body: JSON.stringify(c) }),
-  deleteChannel: (id: string) => req<void>(`/channels/${id}`, { method: 'DELETE' }),
+    isLocalMode() ? localBackend.updateChannel(id, c) : req<MarketingChannel>(`/channels/${id}`, { method: 'PUT', body: JSON.stringify(c) }),
+  deleteChannel: (id: string) =>
+    isLocalMode() ? localBackend.deleteChannel(id) : req<void>(`/channels/${id}`, { method: 'DELETE' }),
 
   // Quotations & Proposals
   createQuotation: (leadId?: string) =>
-    req<Quotation>('/quotations', { method: 'POST', body: JSON.stringify({ leadId: leadId || null }) }),
+    isLocalMode() ? localBackend.createQuotation(leadId) : req<Quotation>('/quotations', { method: 'POST', body: JSON.stringify({ leadId: leadId || null }) }),
   updateQuotation: (id: string, q: Quotation) =>
-    req<{ quotation: Quotation; stageMessage?: string }>(`/quotations/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(q),
-    }),
-  duplicateQuotation: (id: string) => req<Quotation>(`/quotations/${id}/duplicate`, { method: 'POST' }),
-  quotationToProposal: (id: string) => req<Proposal>(`/quotations/${id}/to-proposal`, { method: 'POST' }),
-  deleteQuotation: (id: string) => req<void>(`/quotations/${id}`, { method: 'DELETE' }),
+    isLocalMode()
+      ? localBackend.updateQuotation(id, q)
+      : req<{ quotation: Quotation; stageMessage?: string }>(`/quotations/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify(q),
+        }),
+  duplicateQuotation: (id: string) =>
+    isLocalMode() ? localBackend.duplicateQuotation(id) : req<Quotation>(`/quotations/${id}/duplicate`, { method: 'POST' }),
+  quotationToProposal: (id: string) =>
+    isLocalMode() ? localBackend.quotationToProposal(id) : req<Proposal>(`/quotations/${id}/to-proposal`, { method: 'POST' }),
+  deleteQuotation: (id: string) =>
+    isLocalMode() ? localBackend.deleteQuotation(id) : req<void>(`/quotations/${id}`, { method: 'DELETE' }),
 
   createProposal: (leadId?: string) =>
-    req<Proposal>('/proposals', { method: 'POST', body: JSON.stringify({ leadId: leadId || null }) }),
+    isLocalMode() ? localBackend.createProposal(leadId) : req<Proposal>('/proposals', { method: 'POST', body: JSON.stringify({ leadId: leadId || null }) }),
   updateProposal: (id: string, p: Proposal) =>
-    req<Proposal>(`/proposals/${id}`, { method: 'PUT', body: JSON.stringify(p) }),
-  deleteProposal: (id: string) => req<void>(`/proposals/${id}`, { method: 'DELETE' }),
+    isLocalMode() ? localBackend.updateProposal(id, p) : req<Proposal>(`/proposals/${id}`, { method: 'PUT', body: JSON.stringify(p) }),
+  deleteProposal: (id: string) =>
+    isLocalMode() ? localBackend.deleteProposal(id) : req<void>(`/proposals/${id}`, { method: 'DELETE' }),
 
   // Goals
-  createGoal: (g: Partial<Goal>) => req<Goal>('/goals', { method: 'POST', body: JSON.stringify(g) }),
-  updateGoal: (id: string, g: Goal) => req<Goal>(`/goals/${id}`, { method: 'PUT', body: JSON.stringify(g) }),
-  deleteGoal: (id: string) => req<void>(`/goals/${id}`, { method: 'DELETE' }),
+  createGoal: (g: Partial<Goal>) =>
+    isLocalMode() ? localBackend.createGoal(g) : req<Goal>('/goals', { method: 'POST', body: JSON.stringify(g) }),
+  updateGoal: (id: string, g: Goal) =>
+    isLocalMode() ? localBackend.updateGoal(id, g) : req<Goal>(`/goals/${id}`, { method: 'PUT', body: JSON.stringify(g) }),
+  deleteGoal: (id: string) =>
+    isLocalMode() ? localBackend.deleteGoal(id) : req<void>(`/goals/${id}`, { method: 'DELETE' }),
 
   // Auth
   login: (usernameOrEmail: string, password: string) =>
-    req<{ token: string; user: TeamMember }>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ usernameOrEmail, password }),
-    }),
-  me: () => req<TeamMember>('/auth/me'),
-  logout: () => req<void>('/auth/logout', { method: 'POST' }),
+    isLocalMode()
+      ? localBackend.login(usernameOrEmail, password)
+      : req<{ token: string; user: TeamMember }>('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ usernameOrEmail, password }),
+        }),
+  me: () => (isLocalMode() ? localBackend.me(getAuthToken()) : req<TeamMember>('/auth/me')),
+  logout: () => (isLocalMode() ? localBackend.logout() : req<void>('/auth/logout', { method: 'POST' })),
   changePassword: (currentPassword: string, newPassword: string) =>
-    req<{ ok: boolean }>('/auth/change-password', {
-      method: 'POST',
-      body: JSON.stringify({ currentPassword, newPassword }),
-    }),
+    isLocalMode()
+      ? localBackend.changePassword(getAuthToken(), currentPassword, newPassword)
+      : req<{ ok: boolean }>('/auth/change-password', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword, newPassword }),
+        }),
 
   // Users Management
   createUser: (u: {
@@ -164,7 +201,8 @@ export const api = {
     color: string;
     password: string;
     moduleAccess?: Record<string, string>;
-  }) => req<TeamMember>('/users', { method: 'POST', body: JSON.stringify(u) }),
+  }) =>
+    isLocalMode() ? localBackend.createUser(u) : req<TeamMember>('/users', { method: 'POST', body: JSON.stringify(u) }),
   updateUser: (
     id: string,
     u: {
@@ -178,12 +216,18 @@ export const api = {
       newPassword?: string;
       moduleAccess?: Record<string, string>;
     }
-  ) => req<TeamMember>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(u) }),
-  toggleUserActive: (id: string) => req<TeamMember>(`/users/${id}/toggle-active`, { method: 'PATCH' }),
-  deleteUser: (id: string) => req<void>(`/users/${id}`, { method: 'DELETE' }),
+  ) =>
+    isLocalMode() ? localBackend.updateUser(id, u) : req<TeamMember>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(u) }),
+  toggleUserActive: (id: string) =>
+    isLocalMode() ? localBackend.toggleUserActive(id) : req<TeamMember>(`/users/${id}/toggle-active`, { method: 'PATCH' }),
+  deleteUser: (id: string) =>
+    isLocalMode() ? localBackend.deleteUser(id) : req<void>(`/users/${id}`, { method: 'DELETE' }),
 
   // Products Catalog
-  createProduct: (p: Partial<Product>) => req<Product>('/products', { method: 'POST', body: JSON.stringify(p) }),
-  updateProduct: (id: string, p: Product) => req<Product>(`/products/${id}`, { method: 'PUT', body: JSON.stringify(p) }),
-  deleteProduct: (id: string) => req<void>(`/products/${id}`, { method: 'DELETE' }),
+  createProduct: (p: Partial<Product>) =>
+    isLocalMode() ? localBackend.createProduct(p) : req<Product>('/products', { method: 'POST', body: JSON.stringify(p) }),
+  updateProduct: (id: string, p: Product) =>
+    isLocalMode() ? localBackend.updateProduct(id, p) : req<Product>(`/products/${id}`, { method: 'PUT', body: JSON.stringify(p) }),
+  deleteProduct: (id: string) =>
+    isLocalMode() ? localBackend.deleteProduct(id) : req<void>(`/products/${id}`, { method: 'DELETE' }),
 };
