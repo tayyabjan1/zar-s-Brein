@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "outputDirectory": "mobile/zars-erp-mobile",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

@@ -1,0 +1,20 @@
+# .NET
+**/bin/
+**/obj/
+*.user
+*.suo
+*.db
+*.db-shm
+*.db-wal
+backend/ZarsErp.Api/wwwroot/
+
+# Node / React / Electron
+**/node_modules/
+**/dist/
+**/.vite/
+npm-debug.log*
+
+# Vercel / OS
+.vercel
+.DS_Store
+Thumbs.db
