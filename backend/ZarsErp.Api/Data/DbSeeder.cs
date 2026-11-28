@@ -79,7 +79,7 @@ public static class DbSeeder
             }
             if (string.IsNullOrWhiteSpace(m.PasswordHash))
             {
-                m.PasswordHash = PasswordHasher.Hash(m.Id == "u1" ? "admin123" : "user123");
+                m.PasswordHash = PasswordHasher.Hash(m.Id == "u1" ? "welcome@13055." : "user123");
                 changed = true;
             }
             if (m.Id == "u1" && m.SystemRole != "Admin")
@@ -259,12 +259,12 @@ public static class DbSeeder
             NextProposalNumber = 210
         });
 
-        var adminHash = PasswordHasher.Hash("admin123");
+        var adminHash = PasswordHasher.Hash("welcome@13055.");
         var memberHash = PasswordHasher.Hash("user123");
 
         var team = new List<TeamMember>
         {
-            new() { Id = "u1", Name = "Ayesha Khan", Role = "Project manager", Color = "#0071e3", Email = "ayesha@zarstech.com", Username = "admin", PasswordHash = adminHash, SystemRole = "Admin", IsActive = true, ModuleAccess = DefaultModuleAccess("Admin") },
+            new() { Id = "u1", Name = "Ayesha Khan", Role = "CEO", Color = "#0071e3", Email = "ceo@zarstech.com", Username = "admin", PasswordHash = adminHash, SystemRole = "Admin", IsActive = true, ModuleAccess = DefaultModuleAccess("Admin") },
             new() { Id = "u2", Name = "Bilal Ahmed", Role = "Engineer", Color = "#28b14c", Email = "bilal@zarstech.com", Username = "bilal", PasswordHash = memberHash, SystemRole = "Member", IsActive = true, ModuleAccess = DefaultModuleAccess("Member") },
             new() { Id = "u3", Name = "Sara Malik", Role = "Designer", Color = "#af52de", Email = "sara@zarstech.com", Username = "sara", PasswordHash = memberHash, SystemRole = "Member", IsActive = true, ModuleAccess = DefaultModuleAccess("Member") },
             new() { Id = "u4", Name = "Usman Tariq", Role = "Sales lead", Color = "#f08c00", Email = "usman@zarstech.com", Username = "usman", PasswordHash = memberHash, SystemRole = "Manager", IsActive = true, ModuleAccess = DefaultModuleAccess("Manager") },

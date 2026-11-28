@@ -77,7 +77,7 @@ export function LoginView({ onSuccess }: { onSuccess: (user: TeamMember) => void
             <input
               className="inp"
               style={{ width: '100%', padding: '10px 12px', fontSize: 15 }}
-              placeholder="admin or ayesha@zarstech.com"
+              placeholder="ceo@zarstech.com or username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoFocus
@@ -158,26 +158,10 @@ export function LoginView({ onSuccess }: { onSuccess: (user: TeamMember) => void
             borderTop: '1px solid var(--line)',
             fontSize: 12,
             color: 'var(--sub)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-            flexWrap: 'wrap',
+            textAlign: 'center',
           }}
         >
-          <span>
-            Default Admin: <b style={{ color: 'var(--ink)' }}>admin</b> / <b style={{ color: 'var(--ink)' }}>admin123</b>
-          </span>
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => {
-              setUsername('admin');
-              setPassword('admin123');
-            }}
-          >
-            Fill admin
-          </button>
+          ZarsTech Secure Workspace
         </div>
       </div>
     </div>

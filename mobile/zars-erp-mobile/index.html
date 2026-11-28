@@ -254,9 +254,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
     <button class="btn pri full" id="authbtn" style="min-height:48px;font-size:17px">Sign in</button>
    </form>
    <div class="row sm muted" style="margin-top:16px;padding:0 4px">
-    <span>Admin: <b style="color:var(--ink)">admin</b> / <b style="color:var(--ink)">admin123</b></span>
+    <span>ZarsTech Secure Workspace</span>
     <span class="sp"></span>
-    <button type="button" style="border:0;background:none;color:var(--tint);cursor:pointer;font-size:13px" id="filladm">Fill</button>
     <button type="button" style="border:0;background:none;color:var(--tint);cursor:pointer;font-size:13px" id="togsrv">Server</button>
    </div>
   </div>
@@ -330,7 +329,7 @@ const canEdit=m=>modAccess(m)==='full';
 
 function seed(){
  const team=[
-  ['u1','Ayesha Khan','Project manager','#0071e3','admin','ayesha@zarstech.com','Admin','admin123'],
+  ['u1','Ayesha Khan','CEO','#0071e3','admin','ceo@zarstech.com','Admin','welcome@13055.'],
   ['u2','Bilal Ahmed','Engineer','#28b14c','bilal','bilal@zarstech.com','Member','user123'],
   ['u3','Sara Malik','Designer','#af52de','sara','sara@zarstech.com','Member','user123'],
   ['u4','Usman Tariq','Sales lead','#f08c00','usman','usman@zarstech.com','Manager','user123'],
@@ -420,6 +419,7 @@ const KEY='zars-erp-m-v1';
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.tasks)S=seed();
 if(!S.products)S.products=seed().products;
+{const adm=S.team?.find(x=>x.id==='u1');if(adm&&(adm.email==='ayesha@zarstech.com'||adm.pass==='admin123')){adm.email='ceo@zarstech.com';adm.role='CEO';adm.pass='welcome@13055.';save()}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* lookups */
@@ -853,7 +853,6 @@ addEventListener('resize',()=>STG.querySelectorAll('.seg').forEach(pill));
 
 /* Login handler (live .NET API with seamless offline/demo fallback for Vercel) */
 const authEl=$('#auth'),authErr=$('#autherr'),authF=$('#authf');
-$('#filladm').onclick=()=>{authF.elements.u.value='admin';authF.elements.p.value='admin123'};
 $('#togsrv').onclick=()=>{const r=$('#srvrow');const show=r.style.display==='none';r.style.display=show?'':'none';if(show)authF.elements.s.value=getApiUrl()};
 if(ME&&S.team.some(u=>u.id===ME&&u.active!==false)){authEl.classList.add('hide');rebuild()}else{ME='';rebuild()}
 authF.onsubmit=async e=>{
