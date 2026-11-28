@@ -114,6 +114,8 @@ export interface Payment {
   date: string;
   method: string;
   clientName: string;
+  paymentType?: 'One-time' | 'Recurring';
+  billingCycle?: string;
   attachmentName?: string;
   attachmentData?: string;
 }

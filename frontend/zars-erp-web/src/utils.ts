@@ -246,7 +246,9 @@ export function calcFinance(data: WorkspaceData) {
   const pipeline = open.reduce((s, l) => s + l.value, 0);
   const booked = won.reduce((s, l) => s + l.value, 0);
   const leadPayments = data.payments.filter((p) => !!p.leadId);
-  const rec = leadPayments.reduce((s, p) => s + p.amount, 0);
+  const oneTimeRec = leadPayments.filter((p) => (p.paymentType || 'One-time') !== 'Recurring').reduce((s, p) => s + p.amount, 0);
+  const recurringRec = leadPayments.filter((p) => p.paymentType === 'Recurring').reduce((s, p) => s + p.amount, 0);
+  const rec = oneTimeRec + recurringRec;
   const exp = data.expenses.reduce((s, e) => s + e.amount, 0);
   const out = Math.max(
     0,
@@ -266,6 +268,8 @@ export function calcFinance(data: WorkspaceData) {
     devInstallVal,
     pipeline,
     booked,
+    oneTimeRec,
+    recurringRec,
     rec,
     exp,
     out,

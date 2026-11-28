@@ -162,6 +162,8 @@ public class Payment
     public string Date { get; set; } = string.Empty;
     public string Method { get; set; } = "Bank transfer";
     public string ClientName { get; set; } = string.Empty;
+    public string PaymentType { get; set; } = "One-time"; // One-time, Recurring
+    public string BillingCycle { get; set; } = string.Empty; // Monthly, Quarterly, Yearly
     public string AttachmentName { get; set; } = string.Empty;
     public string AttachmentData { get; set; } = string.Empty;
 }

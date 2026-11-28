@@ -52,6 +52,8 @@ public static class DbSeeder
             {
                 if (!payCols.Contains("AttachmentName")) await ExecAsync("ALTER TABLE Payments ADD COLUMN AttachmentName TEXT NOT NULL DEFAULT '';");
                 if (!payCols.Contains("AttachmentData")) await ExecAsync("ALTER TABLE Payments ADD COLUMN AttachmentData TEXT NOT NULL DEFAULT '';");
+                if (!payCols.Contains("PaymentType")) await ExecAsync("ALTER TABLE Payments ADD COLUMN PaymentType TEXT NOT NULL DEFAULT 'One-time';");
+                if (!payCols.Contains("BillingCycle")) await ExecAsync("ALTER TABLE Payments ADD COLUMN BillingCycle TEXT NOT NULL DEFAULT '';");
             }
 
             await ExecAsync(@"

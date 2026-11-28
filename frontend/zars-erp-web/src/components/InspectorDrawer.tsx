@@ -426,8 +426,12 @@ export function InspectorDrawer({
                   gap: 6,
                 }}
               >
-                <div className="row" style={{ gap: 8 }}>
+                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <b style={{ fontWeight: 600, color: 'var(--green)' }}>{money(p.amount, cur)}</b>
+                  <Chip
+                    text={p.paymentType === 'Recurring' ? `Recurring${p.billingCycle ? ` · ${p.billingCycle}` : ''}` : 'One-time'}
+                    color={p.paymentType === 'Recurring' ? '#af52de' : '#34c759'}
+                  />
                   <span className="sm muted">
                     {p.method} · {fmtDate(p.date)}
                   </span>

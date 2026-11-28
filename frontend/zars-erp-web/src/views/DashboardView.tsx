@@ -95,7 +95,7 @@ export function DashboardView({
       key: 'rec',
       label: 'Payments received',
       value: compactMoney(f.rec, cur),
-      detail: 'From lead payments only',
+      detail: `One-time ${compactMoney(f.oneTimeRec, cur)} · Recurring ${compactMoney(f.recurringRec, cur)}`,
       color: '#30b14c',
     });
   }

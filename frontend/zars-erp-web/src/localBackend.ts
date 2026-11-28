@@ -628,6 +628,8 @@ export const localBackend = {
       date: p.date || todayStr(),
       method: p.method || 'Bank transfer',
       clientName: p.clientName || '',
+      paymentType: p.paymentType || 'One-time',
+      billingCycle: p.billingCycle || '',
       attachmentName: p.attachmentName || '',
       attachmentData: p.attachmentData || '',
     };

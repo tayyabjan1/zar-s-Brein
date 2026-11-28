@@ -84,13 +84,25 @@ export function FinanceView({
               ))}
             </div>
           </div>
-          <KpiCard
-            label="Payments received"
-            value={compactMoney(f.rec, cur)}
-            detail="From lead payments only"
-            color="#28a745"
-            index={1}
-          />
+          <div className="card kpi rise hov" style={{ ['--i' as string]: 1 }}>
+            <div className="l">
+              <i className="dot" style={{ ['--c' as string]: '#28a745' }} />
+              Payments received
+            </div>
+            <div className="v">{compactMoney(f.rec, cur)}</div>
+            <div style={{ display: 'grid', gap: 3, marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--line)', fontSize: 12 }}>
+              <div className="row" style={{ gap: 6 }}>
+                <i className="dot" style={{ ['--c' as string]: '#34c759', width: 6, height: 6 }} />
+                <span className="muted" style={{ flex: 1 }}>One-time</span>
+                <span style={{ fontWeight: 600 }}>{compactMoney(f.oneTimeRec, cur)}</span>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <i className="dot" style={{ ['--c' as string]: '#af52de', width: 6, height: 6 }} />
+                <span className="muted" style={{ flex: 1 }}>Recurring</span>
+                <span style={{ fontWeight: 600 }}>{compactMoney(f.recurringRec, cur)}</span>
+              </div>
+            </div>
+          </div>
           <KpiCard label="Expenses" value={compactMoney(f.exp, cur)} detail="Total expenses" color="#ff9f0a" index={2} />
           <KpiCard
             label="Net cash"
@@ -200,6 +212,7 @@ export function FinanceView({
                 <tr>
                   <th>Date</th>
                   <th>Client</th>
+                  <th>Type</th>
                   <th>Method</th>
                   <th>Receipt</th>
                   <th className="num">Amount</th>
@@ -209,10 +222,17 @@ export function FinanceView({
               <tbody>
                 {sortedPayments.map((p) => {
                   const l = p.leadId ? data.leads.find((x) => x.id === p.leadId) : null;
+                  const isRec = p.paymentType === 'Recurring';
                   return (
                     <tr key={p.id}>
                       <td className="nowrap">{fmtDateYear(p.date)}</td>
                       <td style={{ fontWeight: 500 }}>{l ? l.company : p.clientName || '—'}</td>
+                      <td>
+                        <Chip
+                          text={isRec ? `Recurring${p.billingCycle ? ` · ${p.billingCycle}` : ''}` : 'One-time'}
+                          color={isRec ? '#af52de' : '#34c759'}
+                        />
+                      </td>
                       <td>{p.method}</td>
                       <td>
                         {p.attachmentData ? (

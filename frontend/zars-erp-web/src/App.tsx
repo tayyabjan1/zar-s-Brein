@@ -613,6 +613,8 @@ export default function App() {
         },
         { k: 'amount', label: `Amount (${cur})`, type: 'number', req: true },
         { k: 'date', label: 'Date', type: 'date' },
+        { k: 'paymentType', label: 'Revenue type', type: 'select', opts: ['One-time', 'Recurring'] },
+        { k: 'billingCycle', label: 'Recurring cycle', type: 'select', opts: [['', 'None (One-time)'], ['Monthly', 'Monthly'], ['Quarterly', 'Quarterly'], ['Yearly', 'Yearly']] },
         { k: 'method', label: 'Method', type: 'select', opts: ['Bank transfer', 'Cheque', 'Cash', 'Card'], full: true },
         { k: 'attachmentData', label: 'Payment receipt / attachment (Image or PDF)', type: 'file', accept: 'image/*,.pdf', full: true },
       ],
@@ -620,6 +622,8 @@ export default function App() {
         leadId: targetLeadId,
         date: todayIso(),
         amount: l ? Math.max(0, l.value - paidForLead(data, l.id)) : 0,
+        paymentType: 'One-time',
+        billingCycle: '',
         method: 'Bank transfer',
         attachmentData: '',
         attachmentDataName: '',
@@ -633,10 +637,13 @@ export default function App() {
           showToast('Enter an amount greater than zero');
           return;
         }
+        const pType = String(v.paymentType) === 'Recurring' ? 'Recurring' : 'One-time';
         await api.createPayment({
           leadId: String(v.leadId),
           amount: Number(v.amount),
           date: String(v.date) || todayIso(),
+          paymentType: pType,
+          billingCycle: pType === 'Recurring' ? String(v.billingCycle || 'Monthly') : '',
           method: String(v.method),
           clientName: '',
           attachmentName: String(v.attachmentDataName || ''),
