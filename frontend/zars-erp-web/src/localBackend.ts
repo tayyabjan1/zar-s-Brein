@@ -595,12 +595,12 @@ export const localBackend = {
     return q;
   },
 
-  updateQuotation: async (id: string, q: Quotation) => {
+  updateQuotation: async (id: string, q: Quotation): Promise<{ quotation: Quotation; stageMessage?: string }> => {
     const ws = load();
     const idx = ws.quotes.findIndex((x) => x.id === id);
     if (idx >= 0) ws.quotes[idx] = q;
     save(ws);
-    return { quotation: q };
+    return { quotation: q, stageMessage: undefined };
   },
 
   duplicateQuotation: async (id: string): Promise<Quotation> => {
