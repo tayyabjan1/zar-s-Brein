@@ -563,4 +563,83 @@ public static class DbSeeder
         if (!await db.Products.AnyAsync())
             await SeedProductsAsync(db);
     }
+
+    public static async Task ClearForFreshStartAsync(ZarsErpDbContext db)
+    {
+        db.UserSessions.RemoveRange(db.UserSessions);
+        db.TaskSubtasks.RemoveRange(db.TaskSubtasks);
+        db.TaskLogs.RemoveRange(db.TaskLogs);
+        db.Tasks.RemoveRange(db.Tasks);
+        db.Milestones.RemoveRange(db.Milestones);
+        db.Projects.RemoveRange(db.Projects);
+        db.LeadActivities.RemoveRange(db.LeadActivities);
+        db.Leads.RemoveRange(db.Leads);
+        db.Payments.RemoveRange(db.Payments);
+        db.Expenses.RemoveRange(db.Expenses);
+        db.MarketingChannels.RemoveRange(db.MarketingChannels);
+        db.QuotationItems.RemoveRange(db.QuotationItems);
+        db.Quotations.RemoveRange(db.Quotations);
+        db.Proposals.RemoveRange(db.Proposals);
+        db.Goals.RemoveRange(db.Goals);
+        db.Products.RemoveRange(db.Products);
+        db.ActivityLogs.RemoveRange(db.ActivityLogs);
+
+        // Keep only the Admin account (u1) and reset non-admin sample users
+        var nonAdmins = await db.TeamMembers.Where(u => u.Id != "u1").ToListAsync();
+        db.TeamMembers.RemoveRange(nonAdmins);
+
+        var admin = await db.TeamMembers.FindAsync("u1");
+        if (admin == null)
+        {
+            db.TeamMembers.Add(new TeamMember
+            {
+                Id = "u1",
+                Name = "CEO",
+                Role = "CEO",
+                Color = "#0071e3",
+                Email = "ceo@zarstech.com",
+                Username = "admin",
+                PasswordHash = PasswordHasher.Hash("welcome@13055."),
+                SystemRole = "Admin",
+                IsActive = true,
+                ModuleAccess = DefaultModuleAccess("Admin")
+            });
+        }
+        else
+        {
+            admin.Email = "ceo@zarstech.com";
+            admin.Username = "admin";
+            admin.Role = "CEO";
+            admin.SystemRole = "Admin";
+            admin.IsActive = true;
+            admin.PasswordHash = PasswordHasher.Hash("welcome@13055.");
+            admin.ModuleAccess = DefaultModuleAccess("Admin");
+        }
+
+        // Reset counters cleanly
+        var settings = await db.Settings.FirstOrDefaultAsync();
+        if (settings != null)
+        {
+            settings.NextQuoteNumber = 1001;
+            settings.NextProposalNumber = 101;
+        }
+
+        // Ensure default pipeline stages exist
+        if (!await db.LeadStages.AnyAsync())
+        {
+            db.LeadStages.AddRange(
+                new LeadStage { Id = "s1", Name = "New lead", Probability = 10, Kind = "open", Color = "#8e8e93", Tag = "", SortOrder = 0 },
+                new LeadStage { Id = "s2", Name = "Contacted", Probability = 20, Kind = "open", Color = "#30b0c7", Tag = "", SortOrder = 1 },
+                new LeadStage { Id = "s3", Name = "Quotation shared", Probability = 40, Kind = "open", Color = "#5856d6", Tag = "quote", SortOrder = 2 },
+                new LeadStage { Id = "s4", Name = "Near closing", Probability = 70, Kind = "open", Color = "#ff9f0a", Tag = "", SortOrder = 3 },
+                new LeadStage { Id = "s5", Name = "Closed won", Probability = 100, Kind = "won", Color = "#34c759", Tag = "won", SortOrder = 4 },
+                new LeadStage { Id = "s6", Name = "Installation done", Probability = 100, Kind = "won", Color = "#0a84ff", Tag = "install", SortOrder = 5 },
+                new LeadStage { Id = "s7", Name = "Payment received", Probability = 100, Kind = "won", Color = "#28a745", Tag = "paid", SortOrder = 6 },
+                new LeadStage { Id = "s8", Name = "Support", Probability = 100, Kind = "won", Color = "#af52de", Tag = "", SortOrder = 7 },
+                new LeadStage { Id = "s9", Name = "Lost", Probability = 0, Kind = "lost", Color = "#ff3b30", Tag = "", SortOrder = 8 }
+            );
+        }
+
+        await db.SaveChangesAsync();
+    }
 }

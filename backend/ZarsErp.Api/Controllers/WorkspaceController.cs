@@ -88,4 +88,11 @@ public class WorkspaceController : ControllerBase
         await DbSeeder.SeedAsync(_db, forceReset: true);
         return await GetWorkspace();
     }
+
+    [HttpPost("workspace/clear")]
+    public async Task<IActionResult> ClearForFreshStart()
+    {
+        await DbSeeder.ClearForFreshStartAsync(_db);
+        return await GetWorkspace();
+    }
 }

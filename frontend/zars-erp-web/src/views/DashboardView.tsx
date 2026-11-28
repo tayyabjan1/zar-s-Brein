@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { TeamMember, WorkspaceData } from '../types';
 import {
   calcFinance,
@@ -12,6 +13,7 @@ import {
   lastSixMonths,
 } from '../utils';
 import { ActivityRings, Avatar, ColumnChart, KpiCard, ProgressBar } from '../components/Charts';
+import { Icon } from '../components/Icons';
 
 function canSeeActivity(user: TeamMember, text: string): boolean {
   if (user.systemRole === 'Admin') return true;
@@ -37,6 +39,10 @@ export function DashboardView({
   onNavigate: (page: string, sub?: string) => void;
   onOpenTask: (id: string) => void;
 }) {
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const mobileUrl = `${window.location.origin}/mobile/`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=${encodeURIComponent(mobileUrl)}`;
   const cur = data.settings.currencySymbol || 'Rs';
   const showFinance = canViewModule(currentUser, 'finance');
   const showProjects = canViewModule(currentUser, 'projects');
@@ -267,6 +273,136 @@ export function DashboardView({
           </div>
         </div>
       </div>
+
+      {/* Download / Install Mobile App Card */}
+      <div
+        className="card rise hov"
+        style={{
+          ['--i' as string]: 9,
+          marginTop: 16,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 16,
+          flexWrap: 'wrap',
+        }}
+      >
+        <img
+          src="/zarstech-logo.jpg"
+          alt="Zar's Brain Mobile"
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 12,
+            objectFit: 'cover',
+            background: '#fff',
+            border: '1px solid var(--line)',
+            flex: 'none',
+          }}
+        />
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <div style={{ fontWeight: 650, fontSize: 15 }}>Zar's Brain Mobile App (iPhone &amp; Android)</div>
+          <div className="sm muted">
+            Install Zar's Brain on your phone for native iOS animations, push alerts, WhatsApp product sharing &amp; on-the-go CRM.
+          </div>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <a href="/mobile/" target="_blank" rel="noopener noreferrer" className="btn">
+            <Icon name="smartphone" size={16} />
+            Open Mobile Web
+          </a>
+          <button className="btn pri" onClick={() => setMobileSheetOpen(true)}>
+            <Icon name="smartphone" size={16} />
+            Download / Install App
+          </button>
+        </div>
+      </div>
+
+      {mobileSheetOpen && (
+        <>
+          <div className="scrim" onClick={() => setMobileSheetOpen(false)} />
+          <div className="sheetw">
+            <div className="sheet" style={{ width: 'min(480px, 100%)', textAlign: 'center' }}>
+              <img
+                src="/zarstech-logo.jpg"
+                alt="Zar's Brain"
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 14,
+                  objectFit: 'cover',
+                  border: '1px solid var(--line)',
+                  marginBottom: 10,
+                }}
+              />
+              <h3 style={{ marginBottom: 4 }}>Install Zar's Brain on Phone</h3>
+              <p className="sm muted" style={{ margin: '0 0 18px' }}>
+                Scan the QR code with your iPhone or Android camera to open and install the app.
+              </p>
+
+              <div
+                style={{
+                  display: 'inline-block',
+                  padding: 12,
+                  background: '#fff',
+                  borderRadius: 16,
+                  border: '1px solid var(--line)',
+                  boxShadow: 'var(--sh)',
+                  marginBottom: 14,
+                }}
+              >
+                <img src={qrUrl} alt="QR Code for Zar's Brain Mobile" style={{ width: 176, height: 176, display: 'block' }} />
+              </div>
+
+              <div className="row" style={{ gap: 8, justifyContent: 'center', marginBottom: 18 }}>
+                <button
+                  className="btn sm"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(mobileUrl);
+                      setCopiedUrl(true);
+                      setTimeout(() => setCopiedUrl(false), 2200);
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                >
+                  <Icon name="copy" size={14} />
+                  {copiedUrl ? 'Link Copied!' : 'Copy Mobile Link'}
+                </button>
+                <a href="/mobile/" target="_blank" rel="noopener noreferrer" className="btn sm pri">
+                  Open Now ↗
+                </a>
+              </div>
+
+              <div
+                style={{
+                  textAlign: 'left',
+                  background: 'var(--card2)',
+                  borderRadius: 12,
+                  padding: '12px 14px',
+                  border: '1px solid var(--line)',
+                  fontSize: 13,
+                  display: 'grid',
+                  gap: 8,
+                }}
+              >
+                <div>
+                  <b>iPhone (Safari):</b> Open link → tap <b>Share</b> (↑) → tap <b>Add to Home Screen</b>.
+                </div>
+                <div>
+                  <b>Android (Chrome):</b> Open link → tap <b>⋮ Menu</b> → tap <b>Install app</b> or <b>Add to Home screen</b>.
+                </div>
+              </div>
+
+              <div className="sheet-act" style={{ justifyContent: 'center' }}>
+                <button className="btn" onClick={() => setMobileSheetOpen(false)}>
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }

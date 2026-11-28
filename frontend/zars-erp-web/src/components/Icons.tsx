@@ -84,6 +84,12 @@ const PATHS: Record<string, React.ReactNode> = {
       <path d="M13.73 21a2 2 0 0 1-3.46 0" />
     </>
   ),
+  smartphone: (
+    <>
+      <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+      <line x1="12" y1="18" x2="12.01" y2="18" />
+    </>
+  ),
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />

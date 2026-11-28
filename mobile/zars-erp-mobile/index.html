@@ -329,93 +329,12 @@ const canEdit=m=>modAccess(m)==='full';
 
 function seed(){
  const team=[
-  ['u1','Ayesha Khan','CEO','#0071e3','admin','ceo@zarstech.com','Admin','welcome@13055.'],
-  ['u2','Bilal Ahmed','Engineer','#28b14c','bilal','bilal@zarstech.com','Member','user123'],
-  ['u3','Sara Malik','Designer','#af52de','sara','sara@zarstech.com','Member','user123'],
-  ['u4','Usman Tariq','Sales lead','#f08c00','usman','usman@zarstech.com','Manager','user123'],
-  ['u5','Hina Raza','Installation lead','#ff2d55','hina','hina@zarstech.com','Manager','user123'],
-  ['u6','Omar Farooq','Support','#2aa5bd','omar','omar@zarstech.com','Member','user123']
- ].map(([id,name,role,c,username,email,sysRole,pass])=>({id,name,role,c,username,email,sysRole,pass,active:true,access:defAccess(sysRole)}));
- const ms=(a)=>a.map(([name,o,done])=>({id:uid('m'),name,due:rel(o),done}));
- const projects=[
-  {id:'p1',name:'Solar rollout — Lahore phase 2',client:'Packages Mall',c:'#0a84ff',start:rel(-57),due:rel(34),members:['u1','u2','u5'],ms:ms([['Site survey complete',-38,true],['Panels delivered',-12,true],['Inverter install',8,false],['Grid sync & handover',31,false]])},
-  {id:'p2',name:'Customer portal redesign',client:'Internal',c:'#af52de',start:rel(-26),due:rel(54),members:['u1','u3','u2'],ms:ms([['Wireframes',-12,true],['Visual design',13,false],['Beta release',39,false],['Launch',54,false]])},
-  {id:'p3',name:'Q4 marketing campaign',client:'Internal',c:'#ff9f0a',start:rel(-43),due:rel(23),members:['u4','u3'],ms:ms([['Creative brief',-33,true],['Ads live',-17,true],['Mid-campaign review',4,false],['Wrap report',23,false]])},
-  {id:'p4',name:'Support desk setup',client:'Internal',c:'#30b0c7',start:rel(-17),due:rel(44),members:['u6','u2'],ms:ms([['Tool selected',-7,true],['Knowledge base',18,false],['Go live',44,false]])}];
- const T=(pid,title,who,status,pri,o,pct,desc='',subs=[])=>({id:uid('t'),pid,title,who,status,pri,due:rel(o),pct,desc,subs:subs.map(t=>({t,d:false})),log:[]});
- const tasks=[
-  T('p1','Finalize inverter vendor','u2','done','High',-17,100,'Compare three vendors on price, warranty and lead time.'),
-  T('p1','Install inverters — Block A','u5','doing','High',5,60,'Mount and wire 4 hybrid inverters on the Block A roof.',['Mount brackets','Run DC cabling','Earthing check','Commission']),
-  T('p1','Install inverters — Block B','u5','todo','Medium',9,0),
-  T('p1','Electrical safety inspection','u2','review','High',2,90,'Third-party inspection before grid sync.'),
-  T('p1','Prepare handover documents','u1','todo','Low',27,10),
-  T('p2','User interviews synthesis','u3','done','Medium',-15,100),
-  T('p2','High-fidelity dashboard screens','u3','doing','High',11,45,'Key screens for the customer portal in light and dark.',['Home','Billing','Usage graphs','Support']),
-  T('p2','Design tokens & components','u3','doing','Medium',13,30),
-  T('p2','Auth API for portal','u2','todo','High',18,0),
-  T('p2','Beta test plan','u1','todo','Low',36,0),
-  T('p3','Facebook lead-gen ads','u4','done','High',-17,100),
-  T('p3','Exhibition booth — Expo Centre','u4','doing','Medium',3,70),
-  T('p3','Case study videos','u3','review','Medium',-1,85),
-  T('p3','Campaign wrap report','u4','todo','Low',23,0),
-  T('p4','Pick help-desk tool','u6','done','Medium',-7,100),
-  T('p4','Write 30 knowledge-base articles','u6','doing','Medium',18,40),
-  T('p4','Connect WhatsApp channel','u2','todo','High',7,0),
-  T('p4','Train support staff','u6','todo','Low',39,0)];
- tasks[1].log=[{d:rel(-2),by:'u1',for:'u5',pct:60,note:'Brackets and DC cabling done. Earthing tomorrow.'},{d:rel(-6),by:'u5',for:'u5',pct:30,note:'Started mounting.'}];
- tasks[6].log=[{d:rel(-1),by:'u3',for:'u3',pct:45,note:'Home and billing screens ready for review.'}];
- const stages=[['s1','New lead',10,'open','#8e8e93',''],['s2','Contacted',20,'open','#30b0c7',''],['s3','Quotation shared',40,'open','#5856d6','quote'],['s4','Near closing',70,'open','#ff9f0a',''],['s5','Closed won',100,'won','#34c759','won'],['s6','Installation done',100,'won','#0a84ff','install'],['s7','Payment received',100,'won','#28a745','paid'],['s8','Support',100,'won','#af52de',''],['s9','Lost',0,'lost','#ff3b30','']].map(([id,name,prob,kind,c,tag])=>({id,name,prob,kind,c,tag}));
- const L=(name,company,value,stage,owner,src,o,next)=>({id:uid('l'),name,company,value,stage,owner,src,phone:'+92 3'+(10+Math.floor(Math.random()*40))+' '+(1000000+Math.floor(Math.random()*8999999)),email:name.split(' ')[0].toLowerCase()+'@'+company.split(' ')[0].toLowerCase()+'.pk',created:rel(o),next:next==null?'':rel(next),notes:'',act:[{d:rel(o),t:'Lead created from '+src}]});
- const leads=[
-  L('Imran Siddiqui','Gourmet Foods',4200000,'s4','u4','Referral',-40,1),
-  L('Nadia Hussain','Beaconhouse Campus',6800000,'s3','u4','Exhibition',-30,2),
-  L('Kamran Ali','Kamran Textiles',12500000,'s5','u4','Google ads',-70,6),
-  L('Fatima Zahra','Zahra Residence',950000,'s7','u1','Facebook ads',-110,null),
-  L('Asad Mehmood','Mehmood Cold Storage',8200000,'s6','u4','Referral',-80,4),
-  L('Rabia Qureshi','Qureshi Clinic',1800000,'s2','u4','Facebook ads',-12,0),
-  L('Hamza Sheikh','Sheikh Flour Mills',15600000,'s4','u4','Exhibition',-35,3),
-  L('Zainab Iqbal','Iqbal Apartments',3400000,'s1','u1','Google ads',-3,1),
-  L('Tariq Jamil','Jamil Motors',5100000,'s8','u4','Referral',-150,12),
-  L('Saima Akhtar','Akhtar School System',7300000,'s3','u4','Exhibition',-22,5),
-  L('Faisal Rana','Rana Farms',2600000,'s1','u1','Facebook ads',-2,2),
-  L('Mehwish Javed','Javed Pharmacy',1200000,'s2','u4','Print',-9,-1),
-  L('Adeel Butt','Butt Steel',9800000,'s7','u4','Google ads',-120,null),
-  L('Sana Chaudhry','Chaudhry Hospital',11000000,'s9','u4','Referral',-60,null),
-  L('Waqar Younis','Younis Hotel',6400000,'s4','u4','Google ads',-28,0),
-  L('Ali Raza','Raza Logistics',4700000,'s6','u1','Exhibition',-65,7)];
- const by=n=>leads.find(l=>l.company.startsWith(n)).id;
- const mon=(m,d)=>'2026-'+pad2(m)+'-'+pad2(d);
- const P=(lead,amt,date,method='Bank transfer',client='')=>({id:uid('y'),lead,amt,date,method,client});
- const payments=[P(null,1800000,mon(6,12),'Bank transfer','Maintenance contracts'),P(null,900000,mon(7,9),'Cheque','Maintenance contracts'),P(by('Jamil'),2500000,mon(7,20)),P(by('Jamil'),2600000,mon(8,18)),P(by('Butt'),3000000,mon(8,28)),P(by('Butt'),3000000,mon(9,24)),P(by('Zahra'),500000,mon(9,10),'Cash'),P(by('Zahra'),450000,mon(10,8),'Cash'),P(by('Mehmood'),4000000,mon(10,22)),P(by('Butt'),3800000,mon(11,5)),P(by('Mehmood'),2000000,mon(11,14)),P(by('Raza'),2350000,mon(11,19)),P(by('Kamran'),3000000,mon(11,24),'Cheque')];
- const expenses=[];const eq=[1.6,1.1,2.2,1.9,2.6,2.0],mk=[.35,.4,.45,.6,.85,.9];
- [6,7,8,9,10,11].forEach((m,i)=>{expenses.push({id:uid('e'),cat:'Salaries',desc:'Payroll',amt:1650000,date:mon(m,1)},{id:uid('e'),cat:'Equipment',desc:'Panels & inverters stock',amt:eq[i]*1e6,date:mon(m,8)},{id:uid('e'),cat:'Marketing',desc:'Ads & events',amt:mk[i]*1e6,date:mon(m,12)},{id:uid('e'),cat:'Travel',desc:'Site visits',amt:110000+i*9000,date:mon(m,16)},{id:uid('e'),cat:'Office',desc:'Rent & utilities',amt:180000,date:mon(m,3)},{id:uid('e'),cat:'Software',desc:'Subscriptions',amt:62000,date:mon(m,5)})});
- const channels=[['Facebook ads',800000,640000,46],['Google ads',700000,590000,31],['Exhibitions',600000,420000,22],['Referral program',250000,90000,18],['Print & outdoor',150000,110000,6]].map(([name,budget,spent,leads])=>({id:uid('c'),name,budget,spent,leads}));
- const items=k=>({'50':[['50 kW mono PERC solar array',1,6200000],['Hybrid inverter 50 kW',1,2400000],['Mounting structure & cabling',1,900000],['Installation & commissioning',1,650000],['Net-metering application',1,150000]],'80':[['80 kW solar array',1,9800000],['Hybrid inverter 40 kW',2,2300000],['Mounting structure & cabling',1,1400000],['Installation & commissioning',1,900000]],'30':[['30 kW solar array',1,3900000],['Hybrid inverter 30 kW',1,1650000],['Installation & commissioning',1,450000]]}[k].map(([d,q,r])=>({d,q,r})));
- const quotes=[
-  {id:'q1',no:'Q-1040',lead:by('Kamran'),date:rel(-20),valid:rel(10),status:'Accepted',items:items('80'),disc:5,tax:0,notes:'Includes 10-year inverter warranty.'},
-  {id:'q2',no:'Q-1041',lead:by('Beacon'),date:rel(-8),valid:rel(22),status:'Sent',items:items('50'),disc:3,tax:0,notes:'Payment: 50% advance, 40% on installation, 10% on grid sync.'},
-  {id:'q3',no:'Q-1042',lead:by('Akhtar'),date:rel(-4),valid:rel(26),status:'Sent',items:items('30'),disc:0,tax:0,notes:''},
-  {id:'q4',no:'Q-1043',lead:by('Sheikh'),date:rel(-1),valid:rel(29),status:'Draft',items:items('80'),disc:8,tax:0,notes:'Volume discount pending approval.'}];
- const sec=(c)=>({summary:`${c} wants to cut daytime grid costs and protect operations from load-shedding. We propose a grid-tied hybrid solar system sized to the site's measured load, with battery-ready inverters.`,scope:'Site survey and structural check\nSupply of panels, inverters and mounting\nInstallation, earthing and commissioning\nNet-metering paperwork with the utility',timeline:'Week 1: survey and design sign-off\nWeeks 2–3: delivery and installation\nWeek 4: inspection, grid sync and handover',terms:'50% advance, 40% on installation, 10% on grid sync.\nWarranty: 25 years panels, 10 years inverters, 2 years workmanship.'});
- const proposals=[
-  {id:'r1',no:'P-207',title:'Solar energy proposal',lead:by('Kamran'),quote:'q1',status:'Accepted',date:rel(-21),...sec('Kamran Textiles')},
-  {id:'r2',no:'P-208',title:'Campus solar programme',lead:by('Beacon'),quote:'q2',status:'Sent',date:rel(-8),...sec('Beaconhouse Campus')},
-  {id:'r3',no:'P-209',title:'Mill rooftop solar',lead:by('Sheikh'),quote:'q4',status:'Draft',date:rel(-1),...sec('Sheikh Flour Mills')}];
- const goals=[
-  {id:'g1',name:'Q4 revenue collected',metric:'revenue',target:25000000,manual:0,start:'2026-10-01',end:'2026-12-31',c:'#ff2d55',owner:'u4'},
-  {id:'g2',name:'Deals closed',metric:'closings',target:12,manual:0,start:'2026-10-01',end:'2026-12-31',c:'#34c759',owner:'u4'},
-  {id:'g3',name:'Installations completed',metric:'installs',target:8,manual:0,start:'2026-10-01',end:'2026-12-31',c:'#0a84ff',owner:'u5'},
-  {id:'g4',name:'Tasks delivered',metric:'tasks',target:12,manual:0,start:'2026-10-01',end:'2026-12-31',c:'#ff9f0a',owner:'u1'},
-  {id:'g5',name:'Knowledge-base articles',metric:'manual',target:30,manual:12,start:'2026-11-01',end:'2026-12-31',c:'#af52de',owner:'u6'}];
- const activity=[{d:rel(-1),t:'Sara Malik updated High-fidelity dashboard screens to 45%'},{d:rel(-2),t:'Ayesha Khan logged 60% on Install inverters — Block A for Hina Raza'},{d:rel(-3),t:'Payment of Rs 3,000,000 received from Kamran Textiles'},{d:rel(-4),t:'Quotation Q-1042 shared with Akhtar School System'}];
- const products=[
-  {id:'prd1',name:"Zar's Restaurant POS",cat:'POS Software',price:85000,status:'Active',tagline:'Fast dine-in, takeaway & kitchen display POS built for modern restaurants',desc:'Complete restaurant point-of-sale with instant thermal KOT printing, table management, split bills, recipe inventory tracking, and real-time owner reports.',features:['Touch-friendly dine-in, takeaway & delivery billing','Automatic KOT routing to multiple kitchen printers','Ingredient-level inventory & wastage tracking','Offline-first desktop speed with cloud mobile sync','Staff roles, shift closing & daily profit reports'],images:['./zarstech-logo.jpg'],video:'https://www.youtube.com/watch?v=dQw4w9WgXcQ'},
-  {id:'prd2',name:"Zar's Enterprise ERP",cat:'ERP Suite',price:350000,status:'Active',tagline:'All-in-one Projects, CRM Leads, Finance, Quotations & Goals platform',desc:'Apple-minimal desktop & mobile ERP engineered by ZarsTech for growing teams. Manage projects, pipeline stages, payments, marketing ROI, proposals, and team goals in one place.',features:['Kanban & List views for Projects, Tasks & CRM Leads','Live Expected Revenue & Receivables Finance engine','One-click Branded Quotations & Proposals PDF export','Native iPhone & Android mobile companion app','Multi-user Role-Based Access Control (Admin / Manager / Member)'],images:['./zarstech-logo.jpg'],video:''},
-  {id:'prd3',name:'ZarsTech Retail & Inventory Pro',cat:'Retail Software',price:120000,status:'Active',tagline:'Multi-branch barcode billing, stock transfers & supplier ledger',desc:'High-speed retail management software supporting barcode scanners, batch expiry alerts, customer loyalty points, and multi-warehouse stock control.',features:['Instant barcode scanning & custom label printing','Multi-branch stock transfers & low-stock alerts','Supplier payables, purchase orders & GST invoicing','Customer credit limits & WhatsApp digital receipts'],images:['./zarstech-logo.jpg'],video:''}
+  {id:'u1',name:'CEO',role:'CEO',c:'#0071e3',username:'admin',email:'ceo@zarstech.com',sysRole:'Admin',pass:'welcome@13055.',active:true,access:defAccess('Admin')}
  ];
- return {team,projects,tasks,stages,leads,payments,expenses,channels,quotes,proposals,goals,products,activity,qn:1044,pn:210};
+ const stages=[['s1','New lead',10,'open','#8e8e93',''],['s2','Contacted',20,'open','#30b0c7',''],['s3','Quotation shared',40,'open','#5856d6','quote'],['s4','Near closing',70,'open','#ff9f0a',''],['s5','Closed won',100,'won','#34c759','won'],['s6','Installation done',100,'won','#0a84ff','install'],['s7','Payment received',100,'won','#28a745','paid'],['s8','Support',100,'won','#af52de',''],['s9','Lost',0,'lost','#ff3b30','']].map(([id,name,prob,kind,c,tag])=>({id,name,prob,kind,c,tag}));
+ return {team,projects:[],tasks:[],stages,leads:[],payments:[],expenses:[],channels:[],quotes:[],proposals:[],goals:[],products:[],activity:[],qn:1001,pn:101};
 }
-const KEY='zars-erp-m-v1';
+const KEY='zars-brain-m-v2';
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.tasks)S=seed();
 if(!S.products)S.products=seed().products;
