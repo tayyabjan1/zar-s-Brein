@@ -1,8 +1,11 @@
 {
   "version": 2,
-  "outputDirectory": "mobile/zars-erp-mobile",
+  "buildCommand": "cd frontend/zars-erp-web && npm install && npm run build",
+  "outputDirectory": "frontend/zars-erp-web/dist",
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/mobile", "destination": "/mobile/index.html" },
+    { "source": "/mobile/", "destination": "/mobile/index.html" },
+    { "source": "/((?!mobile/|assets/|zarstech-logo\\.jpg|favicon\\.svg|icons\\.svg).*)", "destination": "/index.html" }
   ]
 }

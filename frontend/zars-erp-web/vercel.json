@@ -1,0 +1,9 @@
+{
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/mobile", "destination": "/mobile/index.html" },
+    { "source": "/mobile/", "destination": "/mobile/index.html" },
+    { "source": "/((?!mobile/|assets/|zarstech-logo\\.jpg|favicon\\.svg|icons\\.svg).*)", "destination": "/index.html" }
+  ]
+}
