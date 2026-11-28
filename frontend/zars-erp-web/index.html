@@ -3,6 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        var isPhone =
+          window.innerWidth <= 768 ||
+          /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+        var forceDesktop = /[?&]desktop=1(?:&|$)/.test(location.search);
+        if (isPhone && !forceDesktop && location.pathname.indexOf('/mobile') !== 0) {
+          location.replace('/mobile/' + location.search + location.hash);
+        }
+      })();
+    </script>
     <title>Zar's Brain — ZarsTech</title>
     <link rel="icon" type="image/png" href="/zarstech-logo.png" />
     <link rel="apple-touch-icon" href="/zarstech-logo.png" />

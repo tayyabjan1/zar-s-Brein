@@ -18,6 +18,69 @@ import { defaultModuleAccess } from './utils';
 
 const STORE_KEY = 'zars-brain-web-store-v1';
 const PASS_KEY = 'zars-brain-web-passes-v1';
+const DEFAULT_ADMIN_PASS = 'welcome@13055.';
+
+function defaultAdminUser(): TeamMember {
+  return {
+    id: 'u1',
+    name: 'CEO',
+    role: 'CEO',
+    color: '#0071e3',
+    email: 'ceo@zarstech.com',
+    username: 'admin',
+    systemRole: 'Admin',
+    isActive: true,
+    lastLoginAt: null,
+    moduleAccess: defaultModuleAccess('Admin'),
+  };
+}
+
+function normalizeMember(u: TeamMember): { member: TeamMember; changed: boolean } {
+  let changed = false;
+  const isDefaultAdmin = u.id === 'u1';
+  const sysRole: TeamMember['systemRole'] =
+    u.systemRole === 'Admin' || u.systemRole === 'Manager' || u.systemRole === 'Member'
+      ? u.systemRole
+      : isDefaultAdmin
+      ? 'Admin'
+      : 'Member';
+  if (u.systemRole !== sysRole) changed = true;
+
+  let username = (u.username || '').trim().toLowerCase();
+  if (!username && isDefaultAdmin) {
+    username = 'admin';
+  }
+  if (username !== u.username) changed = true;
+
+  let email = (u.email || '').trim().toLowerCase();
+  if (!email && isDefaultAdmin) {
+    email = 'ceo@zarstech.com';
+  }
+  if (email !== u.email) changed = true;
+
+  const isActive = typeof u.isActive === 'boolean' ? u.isActive : true;
+  if (u.isActive !== isActive) changed = true;
+
+  const expectedAccess =
+    sysRole === 'Admin'
+      ? defaultModuleAccess('Admin')
+      : { ...defaultModuleAccess(sysRole), ...(u.moduleAccess || {}) };
+  if (!u.moduleAccess || Object.keys(u.moduleAccess).length === 0) {
+    changed = true;
+  }
+
+  return {
+    member: {
+      ...u,
+      username,
+      email,
+      systemRole: sysRole,
+      isActive,
+      moduleAccess: expectedAccess,
+    },
+    changed,
+  };
+}
 
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 9);
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -33,20 +96,7 @@ function freshWorkspace(): WorkspaceData {
       nextQuoteNumber: 1001,
       nextProposalNumber: 101,
     },
-    team: [
-      {
-        id: 'u1',
-        name: 'CEO',
-        role: 'CEO',
-        color: '#0071e3',
-        email: 'ceo@zarstech.com',
-        username: 'admin',
-        systemRole: 'Admin',
-        isActive: true,
-        lastLoginAt: null,
-        moduleAccess: defaultModuleAccess('Admin'),
-      },
-    ],
+    team: [defaultAdminUser()],
     projects: [],
     tasks: [],
     stages: [
@@ -77,7 +127,22 @@ function load(): WorkspaceData {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as WorkspaceData;
-      if (parsed && Array.isArray(parsed.team) && Array.isArray(parsed.stages)) return parsed;
+      if (parsed && Array.isArray(parsed.team) && Array.isArray(parsed.stages)) {
+        let dirty = false;
+        parsed.team = parsed.team.map((u) => {
+          const res = normalizeMember(u);
+          if (res.changed) dirty = true;
+          return res.member;
+        });
+        const hasActiveAdmin = parsed.team.some((u) => u.systemRole === 'Admin' && u.isActive);
+        const hasU1 = parsed.team.some((u) => u.id === 'u1');
+        if (!hasActiveAdmin && !hasU1) {
+          parsed.team.unshift(defaultAdminUser());
+          dirty = true;
+        }
+        if (dirty) save(parsed);
+        return parsed;
+      }
     }
   } catch {
     /* ignore */
@@ -94,11 +159,20 @@ function save(ws: WorkspaceData) {
 function loadPasses(): Record<string, string> {
   try {
     const raw = localStorage.getItem(PASS_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        if (typeof parsed.u1 !== 'string' || !parsed.u1) {
+          parsed.u1 = DEFAULT_ADMIN_PASS;
+          savePasses(parsed);
+        }
+        return parsed;
+      }
+    }
   } catch {
     /* ignore */
   }
-  const init = { u1: 'welcome@13055.' };
+  const init = { u1: DEFAULT_ADMIN_PASS };
   localStorage.setItem(PASS_KEY, JSON.stringify(init));
   return init;
 }
@@ -131,10 +205,15 @@ export const localBackend = {
 
   // Auth
   login: async (usernameOrEmail: string, password: string): Promise<{ token: string; user: TeamMember }> => {
+    const key = (usernameOrEmail || '').trim().toLowerCase();
+    if (!key || !password) throw new Error('Username or email and password are required.');
     const ws = load();
     const passes = loadPasses();
-    const key = usernameOrEmail.trim().toLowerCase();
-    const user = ws.team.find((u) => u.username.toLowerCase() === key || u.email.toLowerCase() === key);
+    const user = ws.team.find(
+      (u) =>
+        (u.username || '').trim().toLowerCase() === key ||
+        (Boolean(u.email?.trim()) && u.email.trim().toLowerCase() === key)
+    );
     if (!user || passes[user.id] !== password) throw new Error('Invalid username or password.');
     if (!user.isActive) throw new Error('This account has been deactivated.');
     user.lastLoginAt = new Date().toISOString();
@@ -176,14 +255,20 @@ export const localBackend = {
     moduleAccess?: Record<string, string>;
   }): Promise<TeamMember> => {
     const ws = load();
-    const uname = u.username.trim().toLowerCase();
-    if (ws.team.some((x) => x.username.toLowerCase() === uname)) throw new Error(`Username '${uname}' is already taken.`);
+    const uname = (u.username || '').trim().toLowerCase();
+    const email = (u.email || '').trim().toLowerCase();
+    if (!uname) throw new Error('Username is required.');
+    if (!u.password || u.password.length < 4) throw new Error('Password must be at least 4 characters.');
+    if (ws.team.some((x) => (x.username || '').trim().toLowerCase() === uname))
+      throw new Error(`Username '${uname}' is already taken.`);
+    if (email && ws.team.some((x) => (x.email || '').trim().toLowerCase() === email))
+      throw new Error(`Email '${email}' is already in use.`);
     const sysRole = (u.systemRole || 'Member') as TeamMember['systemRole'];
     const member: TeamMember = {
       id: uid('u'),
       name: u.name.trim(),
       username: uname,
-      email: u.email.trim(),
+      email,
       role: u.role.trim() || 'Team member',
       systemRole: sysRole,
       color: u.color || '#0071e3',
@@ -219,9 +304,15 @@ export const localBackend = {
     const ws = load();
     const target = ws.team.find((x) => x.id === id);
     if (!target) throw new Error('User not found.');
-    const uname = u.username.trim().toLowerCase();
-    if (ws.team.some((x) => x.id !== id && x.username.toLowerCase() === uname))
+    const uname = (u.username || '').trim().toLowerCase();
+    const email = (u.email || '').trim().toLowerCase();
+    if (!uname) throw new Error('Username is required.');
+    if (ws.team.some((x) => x.id !== id && (x.username || '').trim().toLowerCase() === uname))
       throw new Error(`Username '${uname}' is already taken.`);
+    if (email && ws.team.some((x) => x.id !== id && (x.email || '').trim().toLowerCase() === email))
+      throw new Error(`Email '${email}' is already in use.`);
+    if (u.newPassword && u.newPassword.length < 4)
+      throw new Error('New password must be at least 4 characters.');
     if (target.systemRole === 'Admin' && (!u.isActive || u.systemRole !== 'Admin')) {
       if (!ws.team.some((x) => x.id !== id && x.systemRole === 'Admin' && x.isActive))
         throw new Error('At least one active Admin account is required.');
@@ -230,7 +321,7 @@ export const localBackend = {
     Object.assign(target, {
       name: u.name.trim(),
       username: uname,
-      email: u.email.trim(),
+      email,
       role: u.role.trim(),
       systemRole: sysRole,
       color: u.color,
@@ -270,6 +361,11 @@ export const localBackend = {
       throw new Error('Cannot delete the only active Admin.');
     ws.team = ws.team.filter((x) => x.id !== id);
     save(ws);
+    const passes = loadPasses();
+    if (id in passes) {
+      delete passes[id];
+      savePasses(passes);
+    }
   },
 
   // Projects & Tasks
@@ -482,17 +578,43 @@ export const localBackend = {
 
   reorderStages: async (stageIds: string[]): Promise<LeadStage[]> => {
     const ws = load();
-    ws.stages.sort((a, b) => stageIds.indexOf(a.id) - stageIds.indexOf(b.id));
+    const order = new Map(stageIds.map((id, idx) => [id, idx]));
+    ws.stages.sort((a, b) => {
+      const ia = order.has(a.id) ? order.get(a.id)! : Number.MAX_SAFE_INTEGER;
+      const ib = order.has(b.id) ? order.get(b.id)! : Number.MAX_SAFE_INTEGER;
+      return ia - ib || (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+    });
     ws.stages.forEach((s, i) => (s.sortOrder = i));
     save(ws);
     return ws.stages;
   },
 
-  deleteStage: async (id: string) => {
+  deleteStage: async (id: string, force = false) => {
     const ws = load();
-    const ct = ws.leads.filter((l) => l.stageId === id).length;
-    if (ct > 0) throw new Error(`Move its ${ct} lead(s) to another stage first.`);
-    ws.stages = ws.stages.filter((s) => s.id !== id);
+    const remaining = ws.stages
+      .filter((s) => s.id !== id)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    if (remaining.length === 0) throw new Error('At least one pipeline stage is required.');
+    const affected = ws.leads.filter((l) => l.stageId === id);
+    if (affected.length > 0 && !force) {
+      throw new Error(`Move its ${affected.length} lead(s) to another stage first.`);
+    }
+    if (affected.length > 0 && force) {
+      const fallback = remaining[0];
+      const baseId = Date.now();
+      affected.forEach((l, idx) => {
+        l.stageId = fallback.id;
+        l.activities = l.activities || [];
+        l.activities.unshift({
+          id: baseId + idx,
+          leadId: l.id,
+          date: todayStr(),
+          text: `Moved to ${fallback.name} (stage removed)`,
+        });
+      });
+    }
+    ws.stages = remaining;
+    ws.stages.forEach((s, i) => (s.sortOrder = i));
     save(ws);
   },
 

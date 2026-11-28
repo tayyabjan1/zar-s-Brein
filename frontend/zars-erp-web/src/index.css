@@ -642,7 +642,36 @@ input[type="range"] { width: 100%; accent-color: var(--blue); }
 .feed div { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .feed div:last-child { border: 0; }
 .feed time { margin-left: auto; color: var(--sub); font-size: 12px; white-space: nowrap; }
-.stg { display: grid; grid-template-columns: 30px 26px minmax(0, 1fr) 110px 120px 120px auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.stg {
+  display: grid;
+  grid-template-columns: 54px 26px minmax(0, 1fr) 110px 120px 120px auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
+  border-bottom: 1px solid var(--line);
+  transition: background 0.16s var(--ease), box-shadow 0.16s var(--ease), opacity 0.16s var(--ease);
+}
+.stg.dragging { opacity: 0.45; }
+.stg.over {
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  box-shadow: inset 0 2px 0 var(--blue), inset 0 0 0 1px color-mix(in srgb, var(--blue) 40%, transparent);
+}
+.stg-handle {
+  cursor: grab;
+  color: var(--ter);
+  font-size: 16px;
+  line-height: 1;
+  letter-spacing: -1px;
+  user-select: none;
+  padding: 4px 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.stg-handle:hover { color: var(--ink); }
+.stg-handle:active { cursor: grabbing; }
 .stg input, .stg select { background: var(--fill); border: 1px solid transparent; border-radius: 8px; padding: 7px 9px; width: 100%; }
 .sw { width: 22px; height: 22px; border-radius: 50%; border: 0; cursor: pointer; background: var(--c); }
 .scards { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 14px; margin-bottom: 4px; }
@@ -676,7 +705,7 @@ input[type="range"] { width: 100%; accent-color: var(--blue); }
   .kpi { padding: 14px; }
   .kpi .v { font-size: 22px; }
   .glbl { grid-template-columns: 120px minmax(0, 1fr); }
-  .stg { grid-template-columns: 26px minmax(0, 1fr) 90px; }
+  .stg { grid-template-columns: 54px 26px minmax(0, 1fr) auto; }
   .stg .hm { display: none; }
   .ed .line { grid-template-columns: minmax(0, 1fr) 54px 84px 30px; }
   .ed .line .amt { display: none; }

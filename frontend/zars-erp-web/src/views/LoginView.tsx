@@ -14,12 +14,17 @@ export function LoginView({ onSuccess }: { onSuccess: (user: TeamMember) => void
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (showServer && serverUrl.trim()) {
+    const trimmedUser = username.trim();
+    if (!trimmedUser || !password) {
+      setError('Please enter your username or email and password.');
+      return;
+    }
+    if (showServer) {
       setApiBase(serverUrl.trim());
     }
     setLoading(true);
     try {
-      const res = await api.login(username.trim(), password);
+      const res = await api.login(trimmedUser, password);
       setAuthToken(res.token, remember);
       onSuccess(res.user);
     } catch (err) {
@@ -77,7 +82,11 @@ export function LoginView({ onSuccess }: { onSuccess: (user: TeamMember) => void
               style={{ width: '100%', padding: '10px 12px', fontSize: 15 }}
               placeholder="ceo@zarstech.com or username"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                if (error) setError(null);
+              }}
+              autoComplete="username"
               autoFocus
               required
             />
@@ -91,20 +100,27 @@ export function LoginView({ onSuccess }: { onSuccess: (user: TeamMember) => void
               style={{ width: '100%', padding: '10px 12px', fontSize: 15 }}
               placeholder="Enter password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error) setError(null);
+              }}
+              autoComplete="current-password"
               required
             />
           </label>
 
           {showServer && (
             <label style={{ display: 'grid', gap: 5, fontSize: 12, color: 'var(--sub)', fontWeight: 500 }}>
-              API Server URL
+              API Server URL (leave blank for standalone browser mode)
               <input
                 className="inp"
                 style={{ width: '100%', padding: '9px 12px', fontSize: 13 }}
                 value={serverUrl}
-                onChange={(e) => setServerUrl(e.target.value)}
-                placeholder="http://localhost:5270"
+                onChange={(e) => {
+                  setServerUrl(e.target.value);
+                  if (error) setError(null);
+                }}
+                placeholder="http://localhost:5270 or blank"
               />
             </label>
           )}
@@ -120,7 +136,16 @@ export function LoginView({ onSuccess }: { onSuccess: (user: TeamMember) => void
               Keep me signed in
             </label>
             <span className="sp" />
-            <button type="button" className="link-btn" onClick={() => setShowServer((s) => !s)}>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                setShowServer((s) => {
+                  if (!s) setServerUrl(getApiBase());
+                  return !s;
+                });
+              }}
+            >
               {showServer ? 'Hide server' : 'Server URL'}
             </button>
           </div>

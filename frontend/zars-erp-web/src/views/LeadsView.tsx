@@ -31,6 +31,10 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
   const [sort, setSort] = useState<{ k: string; d: number }>({ k: 'value', d: -1 });
   const [dragId, setDragId] = useState<string | null>(null);
   const [overCol, setOverCol] = useState<string | null>(null);
+  const [dragStageId, setDragStageId] = useState<string | null>(null);
+  const [overStageId, setOverStageId] = useState<string | null>(null);
+
+  const orderedStages = [...data.stages].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
   const filtered = data.leads.filter(
     (l) => !search || (l.company + ' ' + l.contactName).toLowerCase().includes(search.toLowerCase())
@@ -46,7 +50,7 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
         <div className="v">{data.leads.length}</div>
         <div className="sm muted">{compactMoney(data.leads.reduce((s, l) => s + l.value, 0), cur)}</div>
       </div>
-      {data.stages.map((s, i) => {
+      {orderedStages.map((s, i) => {
         const ls = data.leads.filter((l) => l.stageId === s.id);
         return (
           <div
@@ -96,7 +100,7 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
         {stageCards}
         {toolbar}
         <div className="board">
-          {data.stages
+          {orderedStages
             .filter((s) => stageFilter === 'all' || s.id === stageFilter)
             .map((s, i) => {
               const ct = filtered.filter((l) => l.stageId === s.id);
@@ -180,7 +184,7 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
     const ls = filtered.filter((l) => stageFilter === 'all' || l.stageId === stageFilter);
     const val = (l: Lead) => {
       if (sort.k === 'w') return (l.value * getStage(data, l.stageId).probability) / 100;
-      if (sort.k === 'stage') return data.stages.findIndex((s) => s.id === l.stageId);
+      if (sort.k === 'stage') return orderedStages.findIndex((s) => s.id === l.stageId);
       if (sort.k === 'owner') return getUser(data, l.ownerId).name;
       return (l as unknown as Record<string, string | number>)[sort.k] ?? '';
     };
@@ -250,13 +254,35 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
   }
 
   // Stages Manager
+  const persistStageOrder = async (ids: string[]) => {
+    try {
+      await api.reorderStages(ids);
+      await onRefresh('Stage order updated');
+    } catch (err) {
+      onError((err as Error).message || 'Could not reorder stages');
+    }
+  };
+
   const moveStage = async (idx: number, dir: -1 | 1) => {
     const j = idx + dir;
-    if (j < 0 || j >= data.stages.length) return;
-    const ids = data.stages.map((s) => s.id);
+    if (j < 0 || j >= orderedStages.length) return;
+    const ids = orderedStages.map((s) => s.id);
     [ids[idx], ids[j]] = [ids[j], ids[idx]];
-    await api.reorderStages(ids);
-    await onRefresh();
+    await persistStageOrder(ids);
+  };
+
+  const handleStageDrop = async (targetId: string) => {
+    const fromId = dragStageId;
+    setDragStageId(null);
+    setOverStageId(null);
+    if (!fromId || fromId === targetId) return;
+    const ids = orderedStages.map((s) => s.id);
+    const fromIdx = ids.indexOf(fromId);
+    const toIdx = ids.indexOf(targetId);
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+    ids.splice(fromIdx, 1);
+    ids.splice(toIdx, 0, fromId);
+    await persistStageOrder(ids);
   };
 
   const updateStage = async (s: LeadStage, changes: Partial<LeadStage>) => {
@@ -269,11 +295,11 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
       <h3>
         Pipeline stages
         <span className="sm muted" style={{ fontWeight: 400, marginLeft: 6 }}>
-          Order, rename, recolour and set the win probability used for expected revenue.
+          Drag stages (⋮⋮) or use arrows to reorder, rename, recolour and set win probability.
         </span>
       </h3>
       <div className="stg sm muted hm" style={{ paddingTop: 0 }}>
-        <span />
+        <span>Order</span>
         <span />
         <span>Name</span>
         <span>Probability %</span>
@@ -281,29 +307,67 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
         <span>Leads</span>
         <span />
       </div>
-      {data.stages.map((s, i) => {
+      {orderedStages.map((s, i) => {
         const ls = data.leads.filter((l) => l.stageId === s.id);
         return (
-          <div key={s.id} className="stg">
-            <div style={{ display: 'grid', gap: 2 }}>
-              <button
-                className="ib"
-                style={{ width: 24, height: 22, borderRadius: 6 }}
-                disabled={i === 0}
-                onClick={() => moveStage(i, -1)}
-                aria-label="Move up"
-              >
-                <Icon name="up" size={13} />
-              </button>
-              <button
-                className="ib"
-                style={{ width: 24, height: 22, borderRadius: 6 }}
-                disabled={i === data.stages.length - 1}
-                onClick={() => moveStage(i, 1)}
-                aria-label="Move down"
-              >
-                <Icon name="down" size={13} />
-              </button>
+          <div
+            key={s.id}
+            className={`stg ${dragStageId === s.id ? 'dragging' : ''} ${overStageId === s.id ? 'over' : ''}`}
+            draggable
+            onDragStart={(e) => {
+              if (e.target instanceof HTMLElement && e.target.closest('input, select, button')) {
+                e.preventDefault();
+                return;
+              }
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', s.id);
+              setDragStageId(s.id);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragStageId && dragStageId !== s.id && overStageId !== s.id) {
+                setOverStageId(s.id);
+              }
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                setOverStageId((curOver) => (curOver === s.id ? null : curOver));
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              handleStageDrop(s.id);
+            }}
+            onDragEnd={() => {
+              setDragStageId(null);
+              setOverStageId(null);
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <span className="stg-handle" title="Drag to reorder" aria-hidden="true">
+                ⋮⋮
+              </span>
+              <div style={{ display: 'grid', gap: 2 }}>
+                <button
+                  className="ib"
+                  style={{ width: 24, height: 22, borderRadius: 6 }}
+                  disabled={i === 0}
+                  onClick={() => moveStage(i, -1)}
+                  aria-label="Move up"
+                >
+                  <Icon name="up" size={13} />
+                </button>
+                <button
+                  className="ib"
+                  style={{ width: 24, height: 22, borderRadius: 6 }}
+                  disabled={i === orderedStages.length - 1}
+                  onClick={() => moveStage(i, 1)}
+                  aria-label="Move down"
+                >
+                  <Icon name="down" size={13} />
+                </button>
+              </div>
             </div>
             <button
               className="sw"
@@ -350,10 +414,28 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
             <button
               className="ib"
               aria-label="Delete stage"
+              disabled={orderedStages.length <= 1}
+              title={orderedStages.length <= 1 ? 'At least one stage is required' : 'Delete stage'}
               onClick={async () => {
+                if (orderedStages.length <= 1) {
+                  onError('At least one pipeline stage is required.');
+                  return;
+                }
+                const fallback = orderedStages.find((st) => st.id !== s.id);
+                if (ls.length > 0) {
+                  const ok = window.confirm(
+                    `Move ${ls.length} lead(s) to "${fallback?.name || 'first remaining stage'}" and delete "${s.name}"?`
+                  );
+                  if (!ok) return;
+                }
                 try {
-                  await api.deleteStage(s.id);
-                  await onRefresh('Stage deleted');
+                  await api.deleteStage(s.id, ls.length > 0);
+                  if (stageFilter === s.id) setStageFilter('all');
+                  await onRefresh(
+                    ls.length > 0
+                      ? `Stage deleted · ${ls.length} lead(s) moved to ${fallback?.name || 'next stage'}`
+                      : 'Stage deleted'
+                  );
                 } catch (err) {
                   onError((err as Error).message);
                 }

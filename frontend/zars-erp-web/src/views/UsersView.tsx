@@ -348,14 +348,15 @@ function UserAccessSheet({
     e.preventDefault();
     if (!name.trim() || !username.trim()) return onError('Name and username are required.');
     if (isNew && password.length < 4) return onError('Password must be at least 4 characters.');
+    if (!isNew && password && password.length < 4) return onError('New password must be at least 4 characters.');
     setSaving(true);
     try {
       const finalAccess = systemRole === 'Admin' ? defaultModuleAccess('Admin') : access;
       if (isNew) {
         await api.createUser({
           name: name.trim(),
-          username: username.trim(),
-          email: email.trim(),
+          username: username.trim().toLowerCase(),
+          email: email.trim().toLowerCase(),
           role: role.trim() || 'Team member',
           systemRole,
           color,
@@ -366,8 +367,8 @@ function UserAccessSheet({
       } else {
         await api.updateUser(user.id, {
           name: name.trim(),
-          username: username.trim(),
-          email: email.trim(),
+          username: username.trim().toLowerCase(),
+          email: email.trim().toLowerCase(),
           role: role.trim() || 'Team member',
           systemRole,
           color,

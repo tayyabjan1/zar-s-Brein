@@ -19,10 +19,30 @@ import type {
 const API_URL_KEY = 'zars-erp-api-url';
 const TOKEN_KEY = 'zars-erp-auth-token';
 
+function isLocalHostUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '::1';
+  } catch {
+    return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(\/|$)/i.test(url);
+  }
+}
+
 export function getApiBase(): string {
-  const saved = localStorage.getItem(API_URL_KEY);
-  if (saved) return saved;
-  if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+  const onLocalhost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  const onHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
+
+  const saved = localStorage.getItem(API_URL_KEY)?.trim().replace(/\/+$/, '');
+  if (saved) {
+    if ((!onLocalhost && isLocalHostUrl(saved)) || (onHttps && /^http:\/\//i.test(saved) && isLocalHostUrl(saved))) {
+      localStorage.removeItem(API_URL_KEY);
+    } else {
+      return saved;
+    }
+  }
+  if (onLocalhost) {
     return 'http://localhost:5270';
   }
   return '';
@@ -49,15 +69,23 @@ export function setAuthToken(token: string | null, remember = true) {
 const isLocalMode = () => !getApiBase();
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const base = getApiBase();
   const token = getAuthToken();
-  const res = await fetch(`${getApiBase()}/api${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init?.headers || {}),
-    },
-    ...init,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${base}/api${path}`, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(init?.headers || {}),
+      },
+      ...init,
+    });
+  } catch {
+    throw new Error(
+      `Cannot connect to server (${base || 'API'}). Make sure the Zar's Brain server is running, or clear the Server URL to use standalone browser mode.`
+    );
+  }
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
     try {
@@ -118,8 +146,10 @@ export const api = {
     isLocalMode() ? localBackend.updateStage(id, s) : req<LeadStage>(`/stages/${id}`, { method: 'PUT', body: JSON.stringify(s) }),
   reorderStages: (stageIds: string[]) =>
     isLocalMode() ? localBackend.reorderStages(stageIds) : req<LeadStage[]>('/stages/reorder', { method: 'PUT', body: JSON.stringify({ stageIds }) }),
-  deleteStage: (id: string) =>
-    isLocalMode() ? localBackend.deleteStage(id) : req<void>(`/stages/${id}`, { method: 'DELETE' }),
+  deleteStage: (id: string, force = false) =>
+    isLocalMode()
+      ? localBackend.deleteStage(id, force)
+      : req<void>(`/stages/${id}${force ? '?force=true' : ''}`, { method: 'DELETE' }),
 
   // Finance
   createPayment: (p: Partial<Payment>) =>
@@ -174,13 +204,15 @@ export const api = {
     isLocalMode() ? localBackend.deleteGoal(id) : req<void>(`/goals/${id}`, { method: 'DELETE' }),
 
   // Auth
-  login: (usernameOrEmail: string, password: string) =>
-    isLocalMode()
-      ? localBackend.login(usernameOrEmail, password)
+  login: (usernameOrEmail: string, password: string) => {
+    const identifier = usernameOrEmail.trim();
+    return isLocalMode()
+      ? localBackend.login(identifier, password)
       : req<{ token: string; user: TeamMember }>('/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ usernameOrEmail, password }),
-        }),
+          body: JSON.stringify({ usernameOrEmail: identifier, password }),
+        });
+  },
   me: () => (isLocalMode() ? localBackend.me(getAuthToken()) : req<TeamMember>('/auth/me')),
   logout: () => (isLocalMode() ? localBackend.logout() : req<void>('/auth/logout', { method: 'POST' })),
   changePassword: (currentPassword: string, newPassword: string) =>

@@ -77,16 +77,52 @@ public class LeadsController : ControllerBase
     }
 
     [HttpDelete("stages/{id}")]
-    public async Task<IActionResult> DeleteStage(string id)
+    public async Task<IActionResult> DeleteStage(string id, [FromQuery] bool force = false, [FromQuery] string? moveToStageId = null)
     {
-        var count = await _db.Leads.CountAsync(l => l.StageId == id);
-        if (count > 0) return BadRequest(new { error = $"Move its {count} lead(s) to another stage first." });
-        var total = await _db.LeadStages.CountAsync();
-        if (total < 2) return BadRequest(new { error = "At least one stage is required." });
+        var allStages = await _db.LeadStages.OrderBy(s => s.SortOrder).ToListAsync();
+        var target = allStages.FirstOrDefault(s => s.Id == id);
+        if (target == null) return NotFound();
 
-        var s = await _db.LeadStages.FindAsync(id);
-        if (s == null) return NotFound();
-        _db.LeadStages.Remove(s);
+        if (allStages.Count < 2)
+            return BadRequest(new { error = "At least one stage is required." });
+
+        var remaining = allStages.Where(s => s.Id != id).ToList();
+        var leadsInStage = await _db.Leads.Where(l => l.StageId == id).ToListAsync();
+
+        if (leadsInStage.Count > 0)
+        {
+            if (!force && string.IsNullOrWhiteSpace(moveToStageId))
+                return BadRequest(new { error = $"Move its {leadsInStage.Count} lead(s) to another stage first." });
+
+            LeadStage? dest;
+            if (!string.IsNullOrWhiteSpace(moveToStageId))
+            {
+                dest = remaining.FirstOrDefault(s => s.Id == moveToStageId.Trim());
+                if (dest == null)
+                    return BadRequest(new { error = "Destination stage not found." });
+            }
+            else
+            {
+                dest = remaining[0];
+            }
+
+            var today = TodayStr();
+            foreach (var lead in leadsInStage)
+            {
+                lead.StageId = dest.Id;
+                _db.LeadActivities.Add(new LeadActivity
+                {
+                    LeadId = lead.Id,
+                    Date = today,
+                    Text = $"Moved to {dest.Name} (stage '{target.Name}' deleted)"
+                });
+            }
+        }
+
+        _db.LeadStages.Remove(target);
+        for (int i = 0; i < remaining.Count; i++)
+            remaining[i].SortOrder = i;
+
         await _db.SaveChangesAsync();
         return NoContent();
     }

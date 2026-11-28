@@ -113,6 +113,11 @@ const PAGES = [
   },
 ];
 
+function firstAllowedLanding(user: TeamMember): { page: string; sub: string } {
+  const first = PAGES.find((p) => canViewModule(user, p.id)) || PAGES[0];
+  return { page: first.id, sub: first.subs[0]?.[0] || '' };
+}
+
 export default function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [currentUser, setCurrentUser] = useState<TeamMember | null>(null);
@@ -253,6 +258,9 @@ export default function App() {
     api
       .me()
       .then((u) => {
+        const landing = firstAllowedLanding(u);
+        setPage(landing.page);
+        setSub(landing.sub);
         setCurrentUser(u);
       })
       .catch(() => {
@@ -267,6 +275,21 @@ export default function App() {
       refresh();
     }
   }, [currentUser, refresh]);
+
+  // Keep page & sub aligned with the live user's allowed modules
+  useEffect(() => {
+    if (!currentUser) return;
+    const liveMe = data?.team.find((u) => u.id === currentUser.id) || currentUser;
+    const allowed = PAGES.filter((p) => canViewModule(liveMe, p.id));
+    if (allowed.length === 0) return;
+    const matched = allowed.find((p) => p.id === page);
+    if (!matched) {
+      setPage(allowed[0].id);
+      setSub(allowed[0].subs[0]?.[0] || '');
+    } else if (matched.subs.length > 0 && !matched.subs.some((s) => s[0] === sub)) {
+      setSub(matched.subs[0][0]);
+    }
+  }, [currentUser, data, page, sub]);
 
   // Live background sync poll for cross-device push notifications (every 10s)
   useEffect(() => {
@@ -344,6 +367,11 @@ export default function App() {
     return (
       <LoginView
         onSuccess={(user) => {
+          const landing = firstAllowedLanding(user);
+          setData(null);
+          setLoadErr(null);
+          setPage(landing.page);
+          setSub(landing.sub);
           setCurrentUser(user);
           showToast(`Welcome back, ${user.name.split(' ')[0]}`);
         }}
@@ -365,11 +393,26 @@ export default function App() {
           {loadErr ? (
             <>
               <p className="muted" style={{ marginBottom: 16 }}>
-                Connecting to backend ({getApiBase()})... {loadErr}
+                Connecting to backend ({getApiBase() || 'standalone'})... {loadErr}
               </p>
-              <button className="btn pri" onClick={() => refresh()}>
-                Retry connection
-              </button>
+              <div className="row" style={{ justifyContent: 'center', gap: 10 }}>
+                <button className="btn pri" onClick={() => refresh()}>
+                  Retry connection
+                </button>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setAuthToken(null);
+                    setCurrentUser(null);
+                    setData(null);
+                    setLoadErr(null);
+                    setPage('dashboard');
+                    setSub('');
+                  }}
+                >
+                  Sign out
+                </button>
+              </div>
             </>
           ) : (
             <p className="muted">Starting workspace...</p>
@@ -385,6 +428,7 @@ export default function App() {
   const activePage = visiblePages.some((p) => p.id === page) ? page : visiblePages[0]?.id || 'dashboard';
   const f = calcFinance(data);
   const currentPage = PAGES.find((p) => p.id === activePage) || PAGES[0];
+  const activeSub = currentPage.subs.some((s) => s[0] === sub) ? sub : currentPage.subs[0]?.[0] || '';
   const canEditCurrent = canEditModule(me, activePage);
   const currentAccess = getModuleAccess(me, activePage);
 
@@ -727,8 +771,19 @@ export default function App() {
     setAuthToken(null);
     setCurrentUser(null);
     setData(null);
+    setLoadErr(null);
+    setPage('dashboard');
+    setSub('');
+    setProjFilter('all');
+    setSelectedQuoteId(null);
+    setSelectedPropId(null);
     setDrawer(null);
     setSheet(null);
+    setSpotOpen(false);
+    setNotifOpen(false);
+    setNotifications([]);
+    setBanners([]);
+    lastActivityIdRef.current = null;
   };
 
   const openSettingsSheet = () =>
@@ -861,7 +916,7 @@ export default function App() {
           <header className="top">
             <div>
               <h1>{currentPage.name}</h1>
-              <p className="sub">{subtitles[page]}</p>
+              <p className="sub">{subtitles[activePage]}</p>
             </div>
 
             {currentPage.subs.length > 0 && (
@@ -871,7 +926,7 @@ export default function App() {
                   style={{ transform: `translateX(${pillStyle.left}px)`, width: `${pillStyle.width}px` }}
                 />
                 {currentPage.subs.map(([k, label]) => (
-                  <button key={k} className={k === sub ? 'on' : ''} onClick={() => setSub(k)}>
+                  <button key={k} className={k === activeSub ? 'on' : ''} onClick={() => setSub(k)}>
                     {label}
                   </button>
                 ))}

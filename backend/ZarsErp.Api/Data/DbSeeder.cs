@@ -67,7 +67,7 @@ public static class DbSeeder
             await conn.CloseAsync();
         }
 
-        // Backfill default credentials for any existing users without Username/PasswordHash
+        // Backfill default credentials & normalize usernames/emails for any existing users
         var members = await db.TeamMembers.ToListAsync();
         bool changed = false;
         foreach (var m in members)
@@ -77,6 +77,31 @@ public static class DbSeeder
                 m.Username = m.Id == "u1" ? "admin" : m.Name.Split(' ')[0].ToLowerInvariant();
                 changed = true;
             }
+            else
+            {
+                var normU = m.Username.Trim().ToLowerInvariant();
+                if (m.Username != normU)
+                {
+                    m.Username = normU;
+                    changed = true;
+                }
+            }
+
+            if (m.Id == "u1" && string.IsNullOrWhiteSpace(m.Email))
+            {
+                m.Email = "ceo@zarstech.com";
+                changed = true;
+            }
+            else if (m.Email != null)
+            {
+                var normE = m.Email.Trim().ToLowerInvariant();
+                if (m.Email != normE)
+                {
+                    m.Email = normE;
+                    changed = true;
+                }
+            }
+
             if (string.IsNullOrWhiteSpace(m.PasswordHash))
             {
                 m.PasswordHash = PasswordHasher.Hash(m.Id == "u1" ? "welcome@13055." : "user123");

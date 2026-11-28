@@ -144,6 +144,19 @@ button.cell:active,.cell[data-push]:active,.cell[data-act]:active{background:var
 .kc b{display:block;font-weight:600;margin:6px 0 9px;line-height:1.25;font-size:16px}
 .kc .meta{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);margin-top:9px}
 .kc .more{border:0;background:var(--fill);border-radius:50%;width:26px;height:26px;display:grid;place-items:center;color:var(--sub);cursor:pointer;flex:none}
+.st-row{gap:10px;padding:10px 12px;transition:background .15s,box-shadow .2s}
+.st-row.dragging{position:relative;z-index:5;background:var(--cell);box-shadow:0 12px 28px rgba(0,0,0,.18);border-radius:12px}
+.st-row.over-top{box-shadow:inset 0 2.5px 0 var(--tint)}
+.st-row.over-bot{box-shadow:inset 0 -2.5px 0 var(--tint)}
+.st-grab{display:grid;place-items:center;width:22px;height:34px;color:var(--ter);font-size:15px;letter-spacing:-2px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;flex:none}
+.st-grab:active{cursor:grabbing;color:var(--tint)}
+.st-num{font-size:12px;font-weight:700;color:var(--sub);min-width:22px;text-align:center;font-variant-numeric:tabular-nums;flex:none}
+.st-btns{display:flex;gap:4px;flex:none}
+.st-btn{width:30px;height:30px;border-radius:8px;border:0;background:var(--fill);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:transform .15s,background .15s,color .15s}
+.st-btn:active:not(:disabled){transform:scale(.9);background:var(--tint);color:#fff}
+.st-btn:disabled{opacity:.26;cursor:default}
+.st-btn.del{color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+.st-btn.del:active:not(:disabled){background:var(--red);color:#fff}
 .addk{width:100%;border:1.5px dashed var(--ter);background:none;border-radius:14px;padding:12px;color:var(--sub);font-size:15px;cursor:pointer}
 .hs{display:flex;gap:10px;overflow-x:auto;margin:0 -16px 14px;padding:0 16px 2px;scrollbar-width:none}
 .sc2{flex:0 0 132px;background:var(--cell);border-radius:14px;padding:11px 12px;cursor:pointer;border:2px solid transparent;transition:border-color .2s}
@@ -281,13 +294,21 @@ const cm=n=>'Rs '+new Intl.NumberFormat('en',{notation:'compact',maximumFraction
 const fd=d=>d?new Date(d+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'—';
 const fdy=d=>d?new Date(d+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'—';
 const dd=d=>Math.round((new Date(d+'T12:00:00')-TODAY)/864e5);
-const ini=n=>n.split(' ').map(w=>w[0]).slice(0,2).join('');
+const ini=n=>(n||'U').trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
 const sum=(a,f)=>a.reduce((s,x)=>s+(f?f(x):x),0);
 let ME=localStorage.getItem('zars-m-me')||'';
 let THEME=localStorage.getItem('zars-m-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
 document.documentElement.dataset.theme=THEME;
 const API_KEY='zars-m-api';
-const getApiUrl=()=>localStorage.getItem(API_KEY)||(location.hostname==='localhost'||location.hostname==='127.0.0.1'?'http://localhost:5270':'');
+const getApiUrl=()=>{
+ let stored=(localStorage.getItem(API_KEY)||'').trim().replace(/\/+$/,'');
+ const isLocalHost=location.hostname==='localhost'||location.hostname==='127.0.0.1';
+ if(stored&&(location.protocol==='https:'||!isLocalHost)&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(stored)){
+  try{localStorage.removeItem(API_KEY)}catch(_){}
+  stored='';
+ }
+ return stored||(isLocalHost?'http://localhost:5270':'');
+};
 const I={
  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
  box:'<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
@@ -345,8 +366,9 @@ const KEY='zars-brain-m-v2';
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.tasks)S=seed();
 if(!S.products)S.products=seed().products;
-{const adm=S.team?.find(x=>x.id==='u1');if(adm&&(adm.email==='ayesha@zarstech.com'||adm.pass==='admin123')){adm.email='ceo@zarstech.com';adm.role='CEO';adm.pass='welcome@13055.';save()}}
+if(!Array.isArray(S.team)||!S.team.length)S.team=seed().team;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+{const adm=S.team.find(x=>x.id==='u1');if(adm){let changed=false;if(!adm.email||adm.email==='ayesha@zarstech.com'){adm.email='ceo@zarstech.com';changed=true}if(!adm.username){adm.username='admin';changed=true}if(!adm.pass||adm.pass==='admin123'){adm.pass='welcome@13055.';changed=true}if(!adm.sysRole){adm.sysRole='Admin';changed=true}if(!adm.role||adm.role==='Admin'){adm.role='CEO';changed=true}if(!adm.access||!Object.keys(adm.access).length){adm.access=defAccess('Admin');changed=true}if(changed)save()}}
 
 /* lookups */
 const user=id=>S.team.find(u=>u.id===id)||{name:'Unassigned',c:'#8e8e93',role:''};
@@ -519,7 +541,7 @@ SC.leads=()=>{const all=S.leads.filter(l=>!ui.lq||(l.company+' '+l.name).toLower
  const cards=`<div class="hs">${[{id:'all',name:'All leads',c:'#8e8e93'},...S.stages].map(s=>{const ls=s.id==='all'?S.leads:S.leads.filter(l=>l.stage===s.id);return `<div class="sc2 tap ${ui.lstage===s.id?'on':''}" data-act="lstage" data-id="${s.id}"><div class="sm row" style="gap:6px;white-space:nowrap"><i class="dot" style="--c:${s.c}"></i>${esc(s.name)}</div><div class="v">${ls.length}</div><div class="sm muted">${cm(sum(ls,l=>l.value))}</div></div>`}).join('')}</div>`;let body='';
  if(ui.lseg==='board')body=cards+board(S.stages.filter(s=>ui.lstage==='all'||s.id===ui.lstage).map(s=>{const it=all.filter(l=>l.stage===s.id);return {k:s.id,n:s.name,c:s.c,items:it,tot:cm(sum(it,l=>l.value))}}),lcard,'newlead');
  if(ui.lseg==='list'){const ls=all.filter(l=>ui.lstage==='all'||l.stage===ui.lstage).sort((a,b)=>b.value-a.value);body=cards+`<label class="search">${ic('leads','style="width:16px;height:16px"')}<input type="search" placeholder="Search leads" value="${esc(ui.lq)}" data-ui="lq"></label><div class="grp">${ls.map(l=>{const s=stage(l.stage);return `<div class="cell" data-push="lead:${l.id}"><div class="grow"><div class="t1" style="font-weight:600">${esc(l.company)}</div><div class="t2"><span class="chip" style="--c:${s.c}">${esc(s.name)}</span> ${esc(l.name)}</div></div><span class="v num" style="color:var(--ink);font-weight:600">${cm(l.value)}</span>${chev}</div>`}).join('')||'<div class="cell muted">No leads here</div>'}</div>`}
- if(ui.lseg==='stages')body=`<div class="gh">Order, rename and set win probability</div><div class="grp">${S.stages.map((s,i)=>{const n=S.leads.filter(l=>l.stage===s.id).length;return `<div class="cell"><div style="display:grid;gap:2px"><button class="more" style="width:24px;height:20px;border-radius:6px" data-act="stmove" data-id="${s.id}|-1" ${i?'':'disabled'} aria-label="Up">${ic('up','style="width:12px;height:12px"')}</button><button class="more" style="width:24px;height:20px;border-radius:6px" data-act="stmove" data-id="${s.id}|1" ${i<S.stages.length-1?'':'disabled'} aria-label="Down">${ic('down','style="width:12px;height:12px"')}</button></div><i class="dot" style="--c:${s.c};width:12px;height:12px"></i><div class="grow" data-act="editstage" data-id="${s.id}" style="cursor:pointer"><div class="t1">${esc(s.name)}</div><div class="t2">${s.prob}% · ${s.kind==='open'?'Open':s.kind==='won'?'Won':'Lost'} · ${n} lead${n===1?'':'s'}</div></div><span data-act="editstage" data-id="${s.id}" style="cursor:pointer">${chev}</span></div>`}).join('')}</div><button class="btn full" data-act="newstage">${ic('plus')}Add stage</button>`;
+ if(ui.lseg==='stages')body=`<div class="gh">Drag ⋮⋮ or tap arrows to reorder · tap stage to edit</div><div class="grp" data-stlist>${S.stages.map((s,i)=>{const n=S.leads.filter(l=>l.stage===s.id).length;return `<div class="cell st-row ${ui.flash===s.id?'pop':''}" data-stidx="${i}" data-stid="${s.id}"><span class="st-grab" title="Drag to reorder" aria-label="Drag to reorder">⋮⋮</span><span class="st-num">#${i+1}</span><i class="dot" style="--c:${s.c};width:11px;height:11px"></i><div class="grow" data-act="editstage" data-id="${s.id}" style="cursor:pointer"><div class="t1" style="font-weight:500">${esc(s.name)}</div><div class="t2">${s.prob}% · ${s.kind==='open'?'Open':s.kind==='won'?'Won':'Lost'} · ${n} lead${n===1?'':'s'}</div></div><div class="st-btns"><button type="button" class="st-btn" data-act="stmove" data-id="${s.id}|-1" ${i?'':'disabled'} aria-label="Move up">${ic('up','style="width:14px;height:14px"')}</button><button type="button" class="st-btn" data-act="stmove" data-id="${s.id}|1" ${i<S.stages.length-1?'':'disabled'} aria-label="Move down">${ic('down','style="width:14px;height:14px"')}</button><button type="button" class="st-btn del" data-act="delstage" data-id="${s.id}" ${S.stages.length<=1?'disabled':''} aria-label="Delete stage">${ic('trash','style="width:14px;height:14px"')}</button></div><span data-act="editstage" data-id="${s.id}" style="cursor:pointer;display:grid;place-items:center">${chev}</span></div>`}).join('')}</div><button class="btn full" data-act="newstage">${ic('plus')}Add stage</button>`;
  return {t:'Leads',large:true,right:`<button class="nbtn" data-act="newlead" aria-label="New lead">${ic('plus')}</button>`,body:seg('lseg',[['board','Board'],['list','List'],['stages','Stages']])+body}};
 SC.lead=e=>{const l=lead(e.id);if(!l)return null;const s=stage(l.stage),si=stIdx(l.stage),pd=paid(l.id),qs=S.quotes.filter(q=>q.lead===l.id),b=f=>`lead|${l.id}|${f}`;
  return {t:l.company,body:`<div class="hero"><input class="dtitle" style="text-align:center;margin:0" data-b="${b('company')}" value="${esc(l.company)}" aria-label="Company"><div class="big">${money(l.value)}</div><span class="chip" style="--c:${s.c}">${esc(s.name)} · ${s.prob}% likely</span></div>
@@ -596,13 +618,15 @@ SC.goals=()=>{const gs=S.goals.map(g=>({g,...gInfo(g)}));return {t:'Goals',right
 
 /* ===== navigation ===== */
 const TABS=[['home','Home','home'],['work','Projects','projects'],['leads','Leads','leads'],['money','Finance','finance'],['more','More','more']];
+const TAB_MOD={home:'dashboard',work:'projects',leads:'leads',money:'finance',more:null};
 const stacks={home:[{v:'home'}],work:[{v:'work'}],leads:[{v:'leads'}],money:[{v:'money'}],more:[{v:'more'}]};
 let tab='home';try{const t=localStorage.getItem('lumen-m-tab');if(stacks[t])tab=t}catch(e){}
+function resetStacks(){for(const k in stacks)stacks[k]=[{v:k}]}
+function ensureAllowedTab(){const vis=TABS.filter(([k])=>!TAB_MOD[k]||canView(TAB_MOD[k])).map(([k])=>k);if(!vis.includes(tab)){tab=vis.includes('home')?'home':(vis[0]||'more');try{localStorage.setItem('lumen-m-tab',tab)}catch(_){}}}
 const STG=$('#stage');
 const topE=()=>stacks[tab][stacks[tab].length-1];
 function tabbar(){const f=F();const b={work:S.tasks.filter(t=>t.status!=='done'&&dd(t.due)<0).length,leads:S.leads.filter(l=>l.next&&dd(l.next)<=0&&stage(l.stage).kind==='open').length};
- const tabMod={home:'dashboard',work:'projects',leads:'leads',money:'finance',more:null};
- const vis=TABS.filter(([k])=>!tabMod[k]||canView(tabMod[k]));
+ const vis=TABS.filter(([k])=>!TAB_MOD[k]||canView(TAB_MOD[k]));
  const tb=$('#tabbar');tb.style.gridTemplateColumns=`repeat(${vis.length},1fr)`;
  tb.innerHTML=vis.map(([k,n,i])=>`<button class="${k===tab?'on':''}" data-tab="${k}">${ic(i)}${n}${b[k]?`<span class="badge">${b[k]}</span>`:''}</button>`).join('')}
 function makeScreen(entry,anim){const st=stacks[tab],idx=st.indexOf(entry);let r=SC[entry.v](entry);if(!r){st.splice(idx,1);return makeScreen(topE(),anim)}const prev=idx>0?SC[st[idx-1].v](st[idx-1]):null;
@@ -610,7 +634,7 @@ function makeScreen(entry,anim){const st=stacks[tab],idx=st.indexOf(entry);let r
  el.innerHTML=`<header class="nb ${r.large?'':'small'}">${prev?`<button class="back" data-act="pop"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.6">${I.back}</svg><span style="overflow:hidden;text-overflow:ellipsis">${esc(prev.t)}</span></button>`:'<span></span>'}<span class="nt">${esc(r.t)}</span><div class="nr">${r.right||''}</div></header><div class="sc">${r.kick?`<p class="kick">${esc(r.kick)}</p>`:''}${r.large?`<h1 class="lt">${esc(r.t)}</h1>`:''}${r.body}</div>`;
  const sc=el.querySelector('.sc'),nb=el.querySelector('.nb');if(r.large)sc.addEventListener('scroll',()=>nb.classList.toggle('solid',sc.scrollTop>40),{passive:true});else sc.addEventListener('scroll',()=>nb.classList.toggle('solid',sc.scrollTop>4),{passive:true});
  return el}
-function after(el,anim){drawCharts(el,anim);if(anim)countUp(el);el.querySelectorAll('.seg').forEach(pill);wireBoards(el);ui.flash=null}
+function after(el,anim){drawCharts(el,anim);if(anim)countUp(el);el.querySelectorAll('.seg').forEach(pill);wireBoards(el);wireStageSort(el);ui.flash=null}
 function rebuild(){tabbar();STG.innerHTML='';const el=makeScreen(topE(),true);el.classList.add('fade');STG.append(el);after(el,true)}
 function refresh(){tabbar();const old=STG.lastElementChild;const sc=old?.querySelector('.sc'),y=sc?sc.scrollTop:0;const pages=old?.querySelector('[data-pages]'),px=pages?pages.scrollLeft:0;const el=makeScreen(topE(),false);STG.replaceChildren(el);const s2=el.querySelector('.sc');s2.scrollTop=y;s2.dispatchEvent(new Event('scroll'));const p2=el.querySelector('[data-pages]');if(p2)p2.scrollLeft=px;after(el,false)}
 function push(v,id){const entry={v,id};stacks[tab].push(entry);const old=STG.lastElementChild;const el=makeScreen(entry,true);el.classList.add('right','top');STG.append(el);el.offsetWidth;el.classList.remove('right');old&&old.classList.add('under');after(el,true);setTimeout(()=>{old&&old.remove()},520)}
@@ -625,7 +649,23 @@ const lastPills={};
  addEventListener('pointermove',e=>{if(sx==null)return;const dx=e.clientX-sx;if(dx>0&&Math.abs(e.clientY-sy)<60){el.style.transition='none';el.style.transform=`translateX(${dx}px)`}},{passive:true});
  addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;el.style.transition='';el.style.transform='';sx=null;if(dx>STG.clientWidth*.33)pop()})}
 
-/* boards: chips sync + long press */
+/* boards: chips sync + long press + stage pointer drag-sort */
+function syncStagesApi(){const apiUrl=getApiUrl(),tok=localStorage.getItem('zars-m-tok');if(!apiUrl||!tok)return;fetch(apiUrl+'/api/stages/reorder',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({ids:S.stages.map(s=>s.id)})}).catch(()=>{})}
+function reorderStage(from,to){if(from<0||to<0||from>=S.stages.length||to>=S.stages.length||from===to)return;const sid=S.stages[from].id,nm=S.stages[from].name;ui.flash=sid;mut(()=>{const [item]=S.stages.splice(from,1);S.stages.splice(to,0,item)});syncStagesApi();toast(`${nm} → #${to+1}`)}
+function wireStageSort(root){const list=root.querySelector('[data-stlist]');if(!list)return;
+ list.addEventListener('pointerdown',e=>{const grip=e.target.closest('.st-grab');if(!grip)return;const row=grip.closest('.st-row');if(!row)return;e.preventDefault();
+  const rows=Array.from(list.querySelectorAll('.st-row')),from=rows.indexOf(row);if(from<0)return;
+  const rects=rows.map(r=>r.getBoundingClientRect()),y0=e.clientY,fromMid=rects[from].top+rects[from].height/2;let to=from;
+  try{grip.setPointerCapture(e.pointerId)}catch(_){}
+  row.classList.add('dragging');try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}
+  const onMove=ev=>{row.style.transform=`translateY(${ev.clientY-y0}px)`;let next=from;
+   if(ev.clientY<fromMid){for(let i=0;i<from;i++){if(ev.clientY<rects[i].top+rects[i].height/2){next=i;break}}}
+   else{for(let i=from+1;i<rects.length;i++){if(ev.clientY>rects[i].top+rects[i].height/2)next=i}}
+   to=next;rows.forEach((r,i)=>{r.classList.toggle('over-top',i===to&&to<from);r.classList.toggle('over-bot',i===to&&to>from)})};
+  const end=()=>{row.classList.remove('dragging');row.style.transform='';rows.forEach(r=>r.classList.remove('over-top','over-bot'));
+   grip.removeEventListener('pointermove',onMove);grip.removeEventListener('pointerup',end);grip.removeEventListener('pointercancel',end);
+   if(to!==from)reorderStage(from,to)};
+  grip.addEventListener('pointermove',onMove);grip.addEventListener('pointerup',end);grip.addEventListener('pointercancel',end)})}
 function wireBoards(root){const pages=root.querySelector('[data-pages]'),chips=root.querySelector('[data-chips]');if(!pages||!chips)return;
  chips.addEventListener('click',e=>{const b=e.target.closest('[data-col]');if(!b)return;const pg=pages.children[+b.dataset.col];pages.scrollTo({left:pg.offsetLeft-16,behavior:'smooth'})});
  pages.addEventListener('scroll',()=>{const w=pages.children[0]?.offsetWidth+12||1;const i=Math.round(pages.scrollLeft/w);chips.querySelectorAll('.chipb').forEach((c,j)=>c.classList.toggle('on',j===i));const on=chips.children[i];if(on)chips.scrollTo({left:on.offsetLeft-60,behavior:'smooth'})},{passive:true})}
@@ -680,8 +720,9 @@ A.setstage=sid=>{const l=lead(topE().id);mut(()=>setLeadStage(l,sid),'Moved to '
 A.dellead=id=>actions('This lead will be deleted.',[{l:'Delete lead',red:true,fn:()=>{mut(()=>S.leads=S.leads.filter(l=>l.id!==id),'Lead deleted');pop()}}]);
 const STF=[{k:'name',label:'Name',req:true},{k:'prob',label:'Probability %',type:'number'},{k:'kind',label:'Type',type:'select',opts:[['open','Open'],['won','Won'],['lost','Lost']]},{k:'c',label:'Colour',type:'select',opts:PAL.map((c,i)=>[c,['Grey','Teal','Indigo','Orange','Green','Blue','Dark green','Purple','Red','Pink','Brown'][i]])}];
 A.newstage=()=>openForm('New stage',STF,{prob:50,kind:'open',c:PAL[S.stages.length%PAL.length]},v=>mut(()=>{const s={id:uid('s'),...v,prob:Math.max(0,Math.min(100,v.prob)),tag:''};const li=S.stages.findIndex(x=>x.kind==='lost');if(li>=0&&v.kind!=='lost')S.stages.splice(li,0,s);else S.stages.push(s)},'Stage added'));
-A.editstage=id=>{const s=stage(id);openForm('Edit stage',STF,s,v=>mut(()=>Object.assign(s,v,{prob:Math.max(0,Math.min(100,v.prob))}),'Stage saved'),{del:()=>{const n=S.leads.filter(l=>l.stage===id).length;if(n)return toast(`Move its ${n} lead${n>1?'s':''} first`);mut(()=>S.stages=S.stages.filter(x=>x.id!==id),'Stage deleted')}})};
-A.stmove=id=>{const [sid,d]=id.split('|');const i=stIdx(sid),j=i+ +d;if(j<0||j>=S.stages.length)return;mut(()=>{const a=S.stages;[a[i],a[j]]=[a[j],a[i]]})};
+A.delstage=id=>{const s=S.stages.find(x=>x.id===id);if(!s)return;if(S.stages.length<=1)return toast('Keep at least 1 stage');const fallback=S.stages.find(x=>x.id!==id);const moved=S.leads.filter(l=>l.stage===id);const title=moved.length?`Delete "${s.name}"? ${moved.length} lead${moved.length===1?'':'s'} will move to ${fallback.name}.`:`Delete "${s.name}"?`;actions(title,[{l:'Delete stage',red:true,fn:()=>{mut(()=>{moved.forEach(l=>{l.stage=fallback.id;if(!Array.isArray(l.act))l.act=[];l.act.unshift({d:TD,t:`Moved to ${fallback.name} (${s.name} deleted)`})});if(ui.lstage===id)ui.lstage='all';S.stages=S.stages.filter(x=>x.id!==id)},moved.length?`Stage deleted · ${moved.length} moved to ${fallback.name}`:'Stage deleted');const apiUrl=getApiUrl(),tok=localStorage.getItem('zars-m-tok');if(apiUrl&&tok)fetch(apiUrl+'/api/stages/'+encodeURIComponent(id)+(moved.length?'?force=true':''),{method:'DELETE',headers:{'Authorization':'Bearer '+tok}}).catch(()=>{})}}])};
+A.editstage=id=>{const s=stage(id),curPos=stIdx(id);const posOpts=S.stages.map((x,i)=>[String(i),`#${i+1}${i===curPos?' (Current)':` — ${x.name}`}`]);openForm('Edit stage',[...STF,{k:'pos',label:'Position',type:'select',opts:posOpts}],{...s,pos:String(curPos)},v=>{const targetPos=Math.max(0,Math.min(S.stages.length-1,parseInt(v.pos,10)));const moved=!Number.isNaN(targetPos)&&targetPos!==curPos;if(moved)ui.flash=s.id;mut(()=>{s.name=v.name;s.prob=Math.max(0,Math.min(100,v.prob));s.kind=v.kind;s.c=v.c;const from=stIdx(s.id);if(moved&&from>=0){const [item]=S.stages.splice(from,1);S.stages.splice(targetPos,0,item)}},'Stage saved');if(moved)syncStagesApi()},{del:()=>A.delstage(id)})};
+A.stmove=id=>{const [sid,d]=id.split('|');const i=stIdx(sid),j=i+ +d;if(i<0||j<0||j>=S.stages.length)return;reorderStage(i,j)};
 A.newpay=lid=>openForm('Record payment',[{k:'lead',label:'Client',type:'select',opts:[['','Other'],...S.leads.map(l=>[l.id,l.company])]},{k:'amt',label:'Amount (Rs)',type:'number'},{k:'date',label:'Date',type:'date'},{k:'method',label:'Method',type:'select',opts:['Bank transfer','Cheque','Cash','Card']},{k:'client',label:'Name if other'}],{lead:lid||'',date:TD,amt:lid&&lead(lid)?Math.max(0,lead(lid).value-paid(lid)):''},v=>{if(!v.amt)return toast('Enter an amount');mut(()=>{S.payments.push({id:uid('y'),lead:v.lead||null,amt:v.amt,date:v.date||TD,method:v.method,client:v.client||'Other'});const l=lead(v.lead);if(l){l.act.unshift({d:TD,t:'Payment received: '+money(v.amt)});const pi=tagIdx('paid');if(pi>=0&&paid(l.id)>=l.value&&stIdx(l.stage)<pi&&isWon(l))setLeadStage(l,S.stages[pi].id)}logAct(`Payment of ${money(v.amt)} received from ${l?l.company:v.client||'client'}`)},'Payment recorded')});
 A.payacts=id=>actions('Payment',[{l:'Delete payment',red:true,fn:()=>mut(()=>S.payments=S.payments.filter(p=>p.id!==id),'Payment deleted')}]);
 A.newexp=()=>openForm('Add expense',EXPF,{cat:'Equipment',date:TD},v=>mut(()=>S.expenses.push({id:uid('e'),...v}),'Expense added'));
@@ -710,18 +751,19 @@ function openUserAccessForm(existing){
  $('#umods').onchange=e=>{if(e.target.dataset.umod){acc[e.target.dataset.umod]=e.target.value;drawMods()}};
  $('#usave').onclick=()=>$('#ufm').requestSubmit();
  if($('#udel'))$('#udel').onclick=()=>{if(existing.sysRole==='Admin'&&S.team.filter(x=>x.id!==existing.id&&x.sysRole==='Admin'&&x.active!==false).length===0)return toast('Cannot delete last Admin');closeSheet();mut(()=>S.team=S.team.filter(x=>x.id!==existing.id),'User deleted')};
- $('#ufm').onsubmit=e=>{e.preventDefault();const f=e.target,nm=f.elements.name.value.trim(),un=f.elements.username.value.trim().toLowerCase(),pw=f.elements.pass.value;
-  if(!nm||!un)return toast('Name and username required');if(isNew&&pw.length<4)return toast('Password min 4 chars');
-  if(S.team.some(x=>x.id!==existing?.id&&(x.username||'').toLowerCase()===un))return toast('Username taken');
-  const finalAcc=sysRole==='Admin'?defAccess('Admin'):acc;
-  if(isNew){closeSheet();mut(()=>{S.team.push({id:uid('u'),name:nm,username:un,email:f.elements.email.value.trim(),role:f.elements.role.value.trim()||'Team member',sysRole,c:f.elements.c.value,pass:pw,active:true,access:finalAcc});logAct('New user added: '+nm)},'User created')}
-  else{const act=f.elements.active?f.elements.active.value!=='0':true;if(existing.sysRole==='Admin'&&(!act||sysRole!=='Admin')&&S.team.filter(x=>x.id!==existing.id&&x.sysRole==='Admin'&&x.active!==false).length===0)return toast('Keep at least one active Admin');closeSheet();mut(()=>{existing.name=nm;existing.username=un;existing.email=f.elements.email.value.trim();existing.role=f.elements.role.value.trim();existing.sysRole=sysRole;existing.c=f.elements.c.value;existing.active=act;existing.access=finalAcc;if(pw)existing.pass=pw},'User access updated')}};
+ $('#ufm').onsubmit=e=>{e.preventDefault();const f=e.target,nm=f.elements.name.value.trim(),un=f.elements.username.value.trim().toLowerCase(),em=f.elements.email.value.trim().toLowerCase(),pw=f.elements.pass.value;
+  if(!nm||!un)return toast('Name and username required');if(isNew&&pw.length<4)return toast('Password min 4 chars');if(!isNew&&pw&&pw.length<4)return toast('Password min 4 chars');
+  if(S.team.some(x=>x.id!==existing?.id&&(x.username||'').trim().toLowerCase()===un))return toast('Username taken');
+  if(em&&S.team.some(x=>x.id!==existing?.id&&(x.email||'').trim().toLowerCase()===em))return toast('Email already in use');
+  const finalAcc=sysRole==='Admin'?defAccess('Admin'):{...acc};
+  if(isNew){closeSheet();mut(()=>{S.team.push({id:uid('u'),name:nm,username:un,email:em,role:f.elements.role.value.trim()||'Team member',sysRole,c:f.elements.c.value,pass:pw,active:true,access:finalAcc});logAct('New user added: '+nm)},'User created')}
+  else{const act=f.elements.active?f.elements.active.value!=='0':true;if(existing.sysRole==='Admin'&&(!act||sysRole!=='Admin')&&S.team.filter(x=>x.id!==existing.id&&x.sysRole==='Admin'&&x.active!==false).length===0)return toast('Keep at least one active Admin');closeSheet();mut(()=>{existing.name=nm;existing.username=un;existing.email=em;existing.role=f.elements.role.value.trim()||'Team member';existing.sysRole=sysRole;existing.c=f.elements.c.value;existing.active=act;existing.access=finalAcc;if(pw)existing.pass=pw},'User access updated')}};
  SH.classList.add('on');overlay(true);
 }
 A.newuser=()=>openUserAccessForm(null);
 A.edituser=id=>openUserAccessForm(S.team.find(x=>x.id===id));
 A.serverset=()=>openForm('Server sync',[{k:'url',label:'API URL',ph:'https://api.zarstech.com'}],{url:getApiUrl()},v=>{const u=v.url.trim().replace(/\/+$/,'');if(u)localStorage.setItem(API_KEY,u);else localStorage.removeItem(API_KEY);refresh();toast(u?'Server URL saved':'Switched to offline mode')},{note:'Connect to your live .NET 10 server URL, or leave blank for offline/demo mode on Vercel.'});
-A.signout=()=>actions("Sign out of Zar's Brain?",[{l:'Sign out',red:true,fn:()=>{ME='';localStorage.removeItem('zars-m-me');localStorage.removeItem('zars-m-tok');$('#auth').classList.remove('hide');$('#authf').reset()}}]);
+A.signout=()=>actions("Sign out of Zar's Brain?",[{l:'Sign out',red:true,fn:()=>{ME='';localStorage.removeItem('zars-m-me');localStorage.removeItem('zars-m-tok');resetStacks();tab='home';try{localStorage.setItem('lumen-m-tab','home')}catch(_){}$('#autherr').classList.remove('on');$('#auth').classList.remove('hide');$('#authf').reset();rebuild()}}]);
 const byProd=id=>(S.products||[]).find(x=>x.id===id);
 A.pwa=id=>{const p=byProd(id);if(!p)return;window.open('https://wa.me/?text='+encodeURIComponent(prodShareTxt(p)),'_blank')};
 A.pcopy=async id=>{const p=byProd(id);if(!p)return;try{await navigator.clipboard.writeText(prodShareTxt(p));toast('Copied '+p.name+' details')}catch(_){toast('Copy unavailable')}};
@@ -782,23 +824,35 @@ addEventListener('resize',()=>STG.querySelectorAll('.seg').forEach(pill));
 /* Login handler (live .NET API with seamless offline/demo fallback for Vercel) */
 const authEl=$('#auth'),authErr=$('#autherr'),authF=$('#authf');
 $('#togsrv').onclick=()=>{const r=$('#srvrow');const show=r.style.display==='none';r.style.display=show?'':'none';if(show)authF.elements.s.value=getApiUrl()};
-if(ME&&S.team.some(u=>u.id===ME&&u.active!==false)){authEl.classList.add('hide');rebuild()}else{ME='';rebuild()}
+if(ME&&S.team.some(u=>u.id===ME&&u.active!==false)){ensureAllowedTab();authEl.classList.add('hide');rebuild()}else{ME='';localStorage.removeItem('zars-m-me');resetStacks();tab='home';rebuild()}
 authF.onsubmit=async e=>{
  e.preventDefault();authErr.classList.remove('on');
  const u=authF.elements.u.value.trim(),p=authF.elements.p.value;
+ if(!u||!p){authErr.textContent='Please enter username/email and password.';authErr.classList.add('on');return}
  const srvIn=authF.elements.s.value.trim().replace(/\/+$/,'');
  if($('#srvrow').style.display!=='none'){if(srvIn)localStorage.setItem(API_KEY,srvIn);else localStorage.removeItem(API_KEY)}
  const apiUrl=getApiUrl();
  const btn=$('#authbtn');btn.disabled=true;btn.textContent='Signing in...';
  try{
   if(apiUrl){
-   const r=await fetch(apiUrl+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usernameOrEmail:u,password:p})});
+   const ac=typeof AbortController!=='undefined'?new AbortController():null;
+   const to=ac?setTimeout(()=>ac.abort(),6000):null;
+   let r;
+   try{
+    r=await fetch(apiUrl+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usernameOrEmail:u,password:p}),signal:ac?.signal});
+   }finally{if(to)clearTimeout(to)}
    if(r.ok){
     const d=await r.json();
     localStorage.setItem('zars-m-tok',d.token);
-    if(!S.team.some(x=>x.id===d.user.id))S.team.push({id:d.user.id,name:d.user.name,role:d.user.role,c:d.user.color||'#0071e3',username:d.user.username,email:d.user.email,sysRole:d.user.systemRole||'Member',pass:p,active:true});
-    ME=d.user.id;localStorage.setItem('zars-m-me',ME);save();
-    authEl.classList.add('hide');rebuild();toast('Welcome, '+d.user.name.split(' ')[0]);return;
+    const sysRole=d.user.systemRole||d.user.sysRole||'Member';
+    const rawAcc=d.user.moduleAccess||d.user.access;
+    const access=sysRole==='Admin'?defAccess('Admin'):(rawAcc&&typeof rawAcc==='object'&&Object.keys(rawAcc).length?{...rawAcc}:defAccess(sysRole));
+    const synced={id:d.user.id,name:d.user.name||d.user.username||'User',role:d.user.role||'Team member',c:d.user.color||d.user.c||'#0071e3',username:(d.user.username||'').trim().toLowerCase(),email:(d.user.email||'').trim().toLowerCase(),sysRole,pass:p,active:d.user.isActive!==undefined?!!d.user.isActive:(d.user.active!==false),access};
+    const idx=S.team.findIndex(x=>x.id===synced.id);
+    if(idx>=0)S.team[idx]={...S.team[idx],...synced};else S.team.push(synced);
+    ME=synced.id;localStorage.setItem('zars-m-me',ME);save();
+    resetStacks();ensureAllowedTab();
+    authEl.classList.add('hide');authF.elements.p.value='';rebuild();toast('Welcome, '+synced.name.split(' ')[0]);return;
    }
    const err=await r.json().catch(()=>({}));
    if(r.status===401||r.status===400){authErr.textContent=err.error||'Invalid credentials';authErr.classList.add('on');return}
@@ -806,11 +860,12 @@ authF.onsubmit=async e=>{
  }catch(_){/* Server unreachable — fall back cleanly to local auth */}
  finally{btn.disabled=false;btn.textContent='Sign in'}
  const key=u.toLowerCase();
- const found=S.team.find(x=>((x.username||'').toLowerCase()===key||(x.email||'').toLowerCase()===key)&&(x.pass||'user123')===p);
+ const found=S.team.find(x=>((x.username||'').trim().toLowerCase()===key||(x.email||'').trim().toLowerCase()===key)&&(x.pass||'user123')===p);
  if(!found){authErr.textContent='Invalid username or password.';authErr.classList.add('on');return}
  if(found.active===false){authErr.textContent='This account is disabled.';authErr.classList.add('on');return}
  ME=found.id;localStorage.setItem('zars-m-me',ME);
- authEl.classList.add('hide');rebuild();toast('Welcome, '+found.name.split(' ')[0]);
+ resetStacks();ensureAllowedTab();
+ authEl.classList.add('hide');authF.elements.p.value='';rebuild();toast('Welcome, '+found.name.split(' ')[0]);
 };
 }
 </script>

@@ -17,27 +17,37 @@ public class UsersController : ControllerBase
     private static string TodayStr() => DateTime.Today.ToString("yyyy-MM-dd");
 
     public record UserCreateDto(
-        string Name,
-        string Username,
-        string Email,
-        string Role,
-        string SystemRole,
-        string Color,
-        string Password,
+        string? Name,
+        string? Username,
+        string? Email,
+        string? Role,
+        string? SystemRole,
+        string? Color,
+        string? Password,
         Dictionary<string, string>? ModuleAccess
     );
 
     public record UserUpdateDto(
-        string Name,
-        string Username,
-        string Email,
-        string Role,
-        string SystemRole,
-        string Color,
-        bool IsActive,
+        string? Name,
+        string? Username,
+        string? Email,
+        string? Role,
+        string? SystemRole,
+        string? Color,
+        bool? IsActive,
         string? NewPassword,
         Dictionary<string, string>? ModuleAccess
     );
+
+    private static string NormalizeSystemRole(string? role, string fallback = "Member")
+    {
+        if (string.IsNullOrWhiteSpace(role)) return fallback;
+        var r = role.Trim();
+        if (string.Equals(r, "Admin", StringComparison.OrdinalIgnoreCase)) return "Admin";
+        if (string.Equals(r, "Manager", StringComparison.OrdinalIgnoreCase)) return "Manager";
+        if (string.Equals(r, "Member", StringComparison.OrdinalIgnoreCase)) return "Member";
+        return r;
+    }
 
     private static Dictionary<string, string> NormalizeAccess(string systemRole, Dictionary<string, string>? input)
     {
@@ -46,9 +56,17 @@ public class UsersController : ControllerBase
 
         var baseMap = DbSeeder.DefaultModuleAccess(systemRole);
         if (input == null) return baseMap;
+
+        var ciInput = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in input)
+        {
+            if (!string.IsNullOrWhiteSpace(kv.Key) && kv.Value != null)
+                ciInput[kv.Key.Trim()] = kv.Value.Trim().ToLowerInvariant();
+        }
+
         foreach (var mod in DbSeeder.AllModules)
         {
-            if (input.TryGetValue(mod, out var level) && (level == "none" || level == "view" || level == "full"))
+            if (ciInput.TryGetValue(mod, out var level) && (level == "none" || level == "view" || level == "full"))
                 baseMap[mod] = level;
         }
         return baseMap;
@@ -59,25 +77,32 @@ public class UsersController : ControllerBase
         Ok(await _db.TeamMembers.OrderBy(u => u.Name).ToListAsync());
 
     [HttpPost]
-    public async Task<IActionResult> CreateUser([FromBody] UserCreateDto dto)
+    public async Task<IActionResult> CreateUser([FromBody] UserCreateDto? dto)
     {
-        if (string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.Username))
+        if (dto == null || string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.Username))
             return BadRequest(new { error = "Name and username are required." });
 
         if (string.IsNullOrWhiteSpace(dto.Password) || dto.Password.Length < 4)
             return BadRequest(new { error = "Password must be at least 4 characters." });
 
         var uname = dto.Username.Trim().ToLowerInvariant();
-        if (await _db.TeamMembers.AnyAsync(u => u.Username.ToLower() == uname))
+        var email = (dto.Email ?? "").Trim().ToLowerInvariant();
+
+        var existing = await _db.TeamMembers.AsNoTracking().ToListAsync();
+        if (existing.Any(u => string.Equals(u.Username?.Trim(), uname, StringComparison.OrdinalIgnoreCase)))
             return BadRequest(new { error = $"Username '{uname}' is already taken." });
 
-        var sysRole = string.IsNullOrWhiteSpace(dto.SystemRole) ? "Member" : dto.SystemRole.Trim();
+        if (!string.IsNullOrWhiteSpace(email) &&
+            existing.Any(u => string.Equals(u.Email?.Trim(), email, StringComparison.OrdinalIgnoreCase)))
+            return BadRequest(new { error = $"Email '{email}' is already in use." });
+
+        var sysRole = NormalizeSystemRole(dto.SystemRole, "Member");
         var user = new TeamMember
         {
             Id = NewId(),
             Name = dto.Name.Trim(),
             Username = uname,
-            Email = (dto.Email ?? "").Trim(),
+            Email = email,
             Role = string.IsNullOrWhiteSpace(dto.Role) ? "Team member" : dto.Role.Trim(),
             SystemRole = sysRole,
             Color = string.IsNullOrWhiteSpace(dto.Color) ? "#0071e3" : dto.Color.Trim(),
@@ -93,31 +118,37 @@ public class UsersController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> UpdateUser(string id, [FromBody] UserUpdateDto dto)
+    public async Task<IActionResult> UpdateUser(string id, [FromBody] UserUpdateDto? dto)
     {
+        if (dto == null) return BadRequest(new { error = "Invalid request." });
+
         var user = await _db.TeamMembers.FindAsync(id);
         if (user == null) return NotFound();
 
-        var uname = (dto.Username ?? user.Username).Trim().ToLowerInvariant();
-        if (await _db.TeamMembers.AnyAsync(u => u.Id != id && u.Username.ToLower() == uname))
+        var uname = (string.IsNullOrWhiteSpace(dto.Username) ? user.Username : dto.Username).Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(uname))
+            return BadRequest(new { error = "Username is required." });
+
+        var email = dto.Email == null ? (user.Email ?? "").Trim().ToLowerInvariant() : dto.Email.Trim().ToLowerInvariant();
+        var targetRole = NormalizeSystemRole(dto.SystemRole, user.SystemRole);
+        var targetActive = dto.IsActive ?? user.IsActive;
+
+        var existing = await _db.TeamMembers.AsNoTracking().ToListAsync();
+        if (existing.Any(u => u.Id != id && string.Equals(u.Username?.Trim(), uname, StringComparison.OrdinalIgnoreCase)))
             return BadRequest(new { error = $"Username '{uname}' is already taken." });
 
+        if (!string.IsNullOrWhiteSpace(email) &&
+            existing.Any(u => u.Id != id && string.Equals(u.Email?.Trim(), email, StringComparison.OrdinalIgnoreCase)))
+            return BadRequest(new { error = $"Email '{email}' is already in use." });
+
         // Prevent removing/deactivating the last active Admin
-        if (user.SystemRole == "Admin" && (!dto.IsActive || dto.SystemRole != "Admin"))
+        if (string.Equals(user.SystemRole, "Admin", StringComparison.OrdinalIgnoreCase) &&
+            (!targetActive || !string.Equals(targetRole, "Admin", StringComparison.OrdinalIgnoreCase)))
         {
-            var otherAdmins = await _db.TeamMembers.CountAsync(u => u.Id != id && u.SystemRole == "Admin" && u.IsActive);
+            var otherAdmins = existing.Count(u => u.Id != id && string.Equals(u.SystemRole, "Admin", StringComparison.OrdinalIgnoreCase) && u.IsActive);
             if (otherAdmins == 0)
                 return BadRequest(new { error = "At least one active Admin account is required." });
         }
-
-        user.Name = dto.Name.Trim();
-        user.Username = uname;
-        user.Email = (dto.Email ?? "").Trim();
-        user.Role = string.IsNullOrWhiteSpace(dto.Role) ? user.Role : dto.Role.Trim();
-        user.SystemRole = string.IsNullOrWhiteSpace(dto.SystemRole) ? user.SystemRole : dto.SystemRole.Trim();
-        user.Color = string.IsNullOrWhiteSpace(dto.Color) ? user.Color : dto.Color.Trim();
-        user.IsActive = dto.IsActive;
-        user.ModuleAccess = NormalizeAccess(user.SystemRole, dto.ModuleAccess ?? user.ModuleAccess);
 
         if (!string.IsNullOrWhiteSpace(dto.NewPassword))
         {
@@ -125,6 +156,15 @@ public class UsersController : ControllerBase
                 return BadRequest(new { error = "New password must be at least 4 characters." });
             user.PasswordHash = PasswordHasher.Hash(dto.NewPassword);
         }
+
+        user.Name = string.IsNullOrWhiteSpace(dto.Name) ? user.Name : dto.Name.Trim();
+        user.Username = uname;
+        user.Email = email;
+        user.Role = string.IsNullOrWhiteSpace(dto.Role) ? user.Role : dto.Role.Trim();
+        user.SystemRole = targetRole;
+        user.Color = string.IsNullOrWhiteSpace(dto.Color) ? user.Color : dto.Color.Trim();
+        user.IsActive = targetActive;
+        user.ModuleAccess = NormalizeAccess(user.SystemRole, dto.ModuleAccess ?? user.ModuleAccess);
 
         // Revoke sessions if user was deactivated
         if (!user.IsActive)
