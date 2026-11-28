@@ -127,6 +127,7 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
                   </div>
                   {ct.map((l) => {
                     const u = getUser(data, l.ownerId);
+                    const creator = getUser(data, l.createdById || l.ownerId);
                     const pd = paidForLead(data, l.id);
                     return (
                       <div
@@ -143,12 +144,32 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
                         <div className="row">
                           <span className="sm muted">{l.source}</span>
                           <span className="sp" />
-                          <Avatar name={u.name} color={u.color} size={22} />
+                          <span className="row" style={{ gap: 5 }} title={`Assigned to ${u.name} · Created by ${creator.name}`}>
+                            <Avatar name={u.name} color={u.color} size={20} />
+                            <span className="sm muted" style={{ fontSize: 11 }}>{u.name.split(' ')[0]}</span>
+                          </span>
                         </div>
                         <b>{l.company}</b>
                         <div style={{ fontSize: 17, fontWeight: 650, letterSpacing: '-0.01em' }}>
                           {money(l.value, cur)}
+                          <span className="sm muted" style={{ fontWeight: 500, fontSize: 11, marginLeft: 5 }}>
+                            one-time
+                          </span>
                         </div>
+                        {(l.recurringValue || 0) > 0 && (
+                          <div
+                            className="sm"
+                            style={{
+                              color: s.kind === 'lost' ? 'var(--muted)' : '#af52de',
+                              fontWeight: 600,
+                              fontSize: 12,
+                              marginTop: 2,
+                              textDecoration: s.kind === 'lost' ? 'line-through' : 'none',
+                            }}
+                          >
+                            +{money(l.recurringValue || 0, cur)} / {(l.recurringCycle || 'Monthly').toLowerCase()}
+                          </div>
+                        )}
                         {s.kind === 'won' && (
                           <div style={{ marginTop: 8 }}>
                             <ProgressBar pct={(pd / Math.max(1, l.value)) * 100} color="#30b14c" />
@@ -160,6 +181,7 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
                         <div className="meta">
                           <span>{l.contactName}</span>
                           <span className="sp" />
+                          <span className="muted" style={{ fontSize: 11 }}>by {creator.name.split(' ')[0]}</span>
                           {l.nextFollowUp && (
                             <span className={`nowrap ${daysDiff(l.nextFollowUp) < 0 ? 'dn' : ''}`}>
                               ↻ {daysDiff(l.nextFollowUp) === 0 ? 'Today' : fmtDate(l.nextFollowUp)}
@@ -186,6 +208,7 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
       if (sort.k === 'w') return (l.value * getStage(data, l.stageId).probability) / 100;
       if (sort.k === 'stage') return orderedStages.findIndex((s) => s.id === l.stageId);
       if (sort.k === 'owner') return getUser(data, l.ownerId).name;
+      if (sort.k === 'createdBy') return getUser(data, l.createdById || l.ownerId).name;
       return (l as unknown as Record<string, string | number>)[sort.k] ?? '';
     };
     const sorted = [...ls].sort((a, b) => (val(a) > val(b) ? sort.d : val(a) < val(b) ? -sort.d : 0));
@@ -204,9 +227,10 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
                   <th className="sortable" onClick={() => toggleSort('company')}>Company{arrow('company')}</th>
                   <th className="sortable" onClick={() => toggleSort('contactName')}>Contact{arrow('contactName')}</th>
                   <th className="sortable" onClick={() => toggleSort('stage')}>Stage{arrow('stage')}</th>
-                  <th className="sortable num" onClick={() => toggleSort('value')}>Value{arrow('value')}</th>
-                  <th className="sortable num" onClick={() => toggleSort('w')}>Weighted{arrow('w')}</th>
-                  <th className="sortable" onClick={() => toggleSort('owner')}>Owner{arrow('owner')}</th>
+                  <th className="sortable num" onClick={() => toggleSort('value')}>Install / Impl.{arrow('value')}</th>
+                  <th className="sortable num" onClick={() => toggleSort('recurringValue')}>Recurring{arrow('recurringValue')}</th>
+                  <th className="sortable" onClick={() => toggleSort('owner')}>Assigned to{arrow('owner')}</th>
+                  <th className="sortable" onClick={() => toggleSort('createdBy')}>Created by{arrow('createdBy')}</th>
                   <th className="sortable" onClick={() => toggleSort('nextFollowUp')}>Follow-up{arrow('nextFollowUp')}</th>
                   <th className="sortable" onClick={() => toggleSort('source')}>Source{arrow('source')}</th>
                 </tr>
@@ -214,7 +238,7 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
               <tbody>
                 {sorted.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="empty">
+                    <td colSpan={9} className="empty">
                       No leads here yet.
                     </td>
                   </tr>
@@ -222,6 +246,7 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
                   sorted.map((l) => {
                     const s = getStage(data, l.stageId);
                     const u = getUser(data, l.ownerId);
+                    const creator = getUser(data, l.createdById || l.ownerId);
                     return (
                       <tr key={l.id} className="click" onClick={() => onOpenLead(l.id)}>
                         <td style={{ fontWeight: 600 }}>{l.company}</td>
@@ -230,11 +255,26 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
                           <Chip text={s.name} color={s.color} />
                         </td>
                         <td className="num">{money(l.value, cur)}</td>
-                        <td className="num muted">{money((l.value * s.probability) / 100, cur)}</td>
+                        <td
+                          className="num"
+                          style={{
+                            color: s.kind === 'lost' ? 'var(--muted)' : (l.recurringValue || 0) > 0 ? '#af52de' : 'var(--muted)',
+                            fontWeight: (l.recurringValue || 0) > 0 && s.kind !== 'lost' ? 600 : 400,
+                            textDecoration: s.kind === 'lost' && (l.recurringValue || 0) > 0 ? 'line-through' : 'none',
+                          }}
+                        >
+                          {(l.recurringValue || 0) > 0 ? `${money(l.recurringValue || 0, cur)} / ${(l.recurringCycle || 'Mo').slice(0, 2).toLowerCase()}` : '—'}
+                        </td>
                         <td>
                           <span className="row">
                             <Avatar name={u.name} color={u.color} size={22} />
                             {u.name.split(' ')[0]}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="row">
+                            <Avatar name={creator.name} color={creator.color} size={22} />
+                            {creator.name.split(' ')[0]}
                           </span>
                         </td>
                         <td className={`nowrap ${l.nextFollowUp && daysDiff(l.nextFollowUp) < 0 ? 'dn' : ''}`}>

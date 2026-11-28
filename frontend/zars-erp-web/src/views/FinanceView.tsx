@@ -86,6 +86,25 @@ export function FinanceView({
           </div>
           <div className="card kpi rise hov" style={{ ['--i' as string]: 1 }}>
             <div className="l">
+              <i className="dot" style={{ ['--c' as string]: '#af52de' }} />
+              Recurring revenue
+            </div>
+            <div className="v">{compactMoney(f.activeRecurring, cur)}</div>
+            <div style={{ display: 'grid', gap: 3, marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--line)', fontSize: 12 }}>
+              <div className="row" style={{ gap: 6 }}>
+                <i className="dot" style={{ ['--c' as string]: '#af52de', width: 6, height: 6 }} />
+                <span className="muted" style={{ flex: 1 }}>Active leads (non-lost)</span>
+                <span style={{ fontWeight: 600 }}>{f.activeRecurringCount}</span>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <i className="dot" style={{ ['--c' as string]: '#34c759', width: 6, height: 6 }} />
+                <span className="muted" style={{ flex: 1 }}>Collected so far</span>
+                <span style={{ fontWeight: 600 }}>{compactMoney(f.recurringRec, cur)}</span>
+              </div>
+            </div>
+          </div>
+          <div className="card kpi rise hov" style={{ ['--i' as string]: 2 }}>
+            <div className="l">
               <i className="dot" style={{ ['--c' as string]: '#28a745' }} />
               Payments received
             </div>
@@ -93,7 +112,7 @@ export function FinanceView({
             <div style={{ display: 'grid', gap: 3, marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--line)', fontSize: 12 }}>
               <div className="row" style={{ gap: 6 }}>
                 <i className="dot" style={{ ['--c' as string]: '#34c759', width: 6, height: 6 }} />
-                <span className="muted" style={{ flex: 1 }}>One-time</span>
+                <span className="muted" style={{ flex: 1 }}>One-time (Install/Impl)</span>
                 <span style={{ fontWeight: 600 }}>{compactMoney(f.oneTimeRec, cur)}</span>
               </div>
               <div className="row" style={{ gap: 6 }}>
@@ -103,14 +122,26 @@ export function FinanceView({
               </div>
             </div>
           </div>
-          <KpiCard label="Expenses" value={compactMoney(f.exp, cur)} detail="Total expenses" color="#ff9f0a" index={2} />
-          <KpiCard
-            label="Net cash"
-            value={compactMoney(f.net, cur)}
-            detail={f.net >= 0 ? <span className="up">Positive</span> : <span className="dn">Negative</span>}
-            color="#8e8e93"
-            index={3}
-          />
+          <div className="card kpi rise hov" style={{ ['--i' as string]: 3 }}>
+            <div className="l">
+              <i className="dot" style={{ ['--c' as string]: '#8e8e93' }} />
+              Net cash
+            </div>
+            <div className="v">{compactMoney(f.net, cur)}</div>
+            <div style={{ display: 'grid', gap: 3, marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--line)', fontSize: 12 }}>
+              <div className="row" style={{ gap: 6 }}>
+                <i className="dot" style={{ ['--c' as string]: '#ff9f0a', width: 6, height: 6 }} />
+                <span className="muted" style={{ flex: 1 }}>Expenses</span>
+                <span style={{ fontWeight: 600 }}>{compactMoney(f.exp, cur)}</span>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <span className="muted" style={{ flex: 1 }}>Status</span>
+                <span style={{ fontWeight: 600 }} className={f.net >= 0 ? 'up' : 'dn'}>
+                  {f.net >= 0 ? 'Positive' : 'Negative'}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="grid g21" style={{ marginTop: 16 }}>

@@ -504,15 +504,25 @@ export const localBackend = {
       company: l.company || 'New Company',
       contactName: l.contactName || '',
       value: Number(l.value) || 0,
+      recurringValue: Number(l.recurringValue) || 0,
+      recurringCycle: l.recurringCycle || 'Monthly',
       stageId: l.stageId || ws.stages[0]?.id || 's1',
       ownerId: l.ownerId || 'u1',
+      createdById: l.createdById || l.ownerId || 'u1',
       source: l.source || 'Referral',
       phone: l.phone || '',
       email: l.email || '',
       createdDate: todayStr(),
       nextFollowUp: l.nextFollowUp || '',
       notes: l.notes || '',
-      activities: [{ id: Date.now(), leadId: '', date: todayStr(), text: `Lead created from ${l.source || 'Referral'}` }],
+      activities: [
+        {
+          id: Date.now(),
+          leadId: '',
+          date: todayStr(),
+          text: `Lead created by ${ws.team.find((u) => u.id === (l.createdById || l.ownerId || 'u1'))?.name || 'User'} from ${l.source || 'Referral'} · Assigned to ${ws.team.find((u) => u.id === (l.ownerId || 'u1'))?.name || 'User'}`,
+        },
+      ],
     };
     nl.activities[0].leadId = nl.id;
     ws.leads.push(nl);
@@ -526,11 +536,16 @@ export const localBackend = {
     const idx = ws.leads.findIndex((x) => x.id === id);
     if (idx < 0) throw new Error('Lead not found');
     const prev = ws.leads[idx];
-    ws.leads[idx] = { ...prev, ...l };
+    ws.leads[idx] = { ...prev, ...l, createdById: prev.createdById || l.createdById || prev.ownerId };
     if (prev.stageId !== l.stageId) {
       const st = ws.stages.find((s) => s.id === l.stageId)?.name || l.stageId;
       ws.leads[idx].activities.unshift({ id: Date.now(), leadId: id, date: todayStr(), text: `Moved to ${st}` });
       addAct(ws, `${l.company} moved to ${st}`);
+    }
+    if (prev.ownerId !== l.ownerId) {
+      const assignee = ws.team.find((u) => u.id === l.ownerId)?.name || l.ownerId;
+      ws.leads[idx].activities.unshift({ id: Date.now() + 1, leadId: id, date: todayStr(), text: `Assigned to ${assignee}` });
+      addAct(ws, `${l.company} assigned to ${assignee}`);
     }
     save(ws);
     return ws.leads[idx];

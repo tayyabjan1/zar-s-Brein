@@ -88,14 +88,14 @@ export function DashboardView({
       key: 'exp',
       label: 'Expected revenue',
       value: compactMoney(f.expectedTotal, cur),
-      detail: `Quote ${compactMoney(f.quoteSharedVal, cur)} · Near ${compactMoney(f.nearClosingVal, cur)} · Dev/Inst ${compactMoney(f.devInstallVal, cur)}`,
+      detail: `One-time: Quote ${compactMoney(f.quoteSharedVal, cur)} · Near ${compactMoney(f.nearClosingVal, cur)} · Dev/Inst ${compactMoney(f.devInstallVal, cur)}`,
       color: '#5856d6',
     });
     kpis.push({
       key: 'rec',
       label: 'Payments received',
       value: compactMoney(f.rec, cur),
-      detail: `One-time ${compactMoney(f.oneTimeRec, cur)} · Recurring ${compactMoney(f.recurringRec, cur)}`,
+      detail: `One-time ${compactMoney(f.oneTimeRec, cur)} · Active recurring ${compactMoney(f.activeRecurring, cur)}`,
       color: '#30b14c',
     });
   }

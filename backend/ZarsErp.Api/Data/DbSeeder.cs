@@ -56,6 +56,22 @@ public static class DbSeeder
                 if (!payCols.Contains("BillingCycle")) await ExecAsync("ALTER TABLE Payments ADD COLUMN BillingCycle TEXT NOT NULL DEFAULT '';");
             }
 
+            // Safely add Recurring revenue columns to Leads if missing
+            var leadCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA table_info('Leads');";
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    leadCols.Add(reader.GetString(1));
+            }
+            if (leadCols.Count > 0)
+            {
+                if (!leadCols.Contains("RecurringValue")) await ExecAsync("ALTER TABLE Leads ADD COLUMN RecurringValue TEXT NOT NULL DEFAULT '0';");
+                if (!leadCols.Contains("RecurringCycle")) await ExecAsync("ALTER TABLE Leads ADD COLUMN RecurringCycle TEXT NOT NULL DEFAULT 'Monthly';");
+                if (!leadCols.Contains("CreatedById")) await ExecAsync("ALTER TABLE Leads ADD COLUMN CreatedById TEXT NOT NULL DEFAULT '';");
+            }
+
             await ExecAsync(@"
                 CREATE TABLE IF NOT EXISTS UserSessions (
                     Token TEXT NOT NULL PRIMARY KEY,

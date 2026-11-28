@@ -136,13 +136,33 @@ public class LeadsController : ControllerBase
     public async Task<IActionResult> CreateLead([FromBody] Lead lead)
     {
         lead.Id = NewId("l");
+        lead.RecurringCycle = string.IsNullOrWhiteSpace(lead.RecurringCycle) ? "Monthly" : lead.RecurringCycle;
         lead.CreatedDate = string.IsNullOrWhiteSpace(lead.CreatedDate) ? TodayStr() : lead.CreatedDate;
+
+        if (string.IsNullOrWhiteSpace(lead.CreatedById))
+        {
+            var authHeader = Request.Headers["Authorization"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            {
+                var tok = authHeader["Bearer ".Length..].Trim();
+                var sess = await _db.UserSessions.FirstOrDefaultAsync(s => s.Token == tok);
+                if (sess != null) lead.CreatedById = sess.UserId;
+            }
+        }
+        if (string.IsNullOrWhiteSpace(lead.CreatedById))
+            lead.CreatedById = lead.OwnerId;
+
+        var creator = await _db.TeamMembers.FindAsync(lead.CreatedById);
+        var assignee = await _db.TeamMembers.FindAsync(lead.OwnerId);
+        var byTxt = creator != null ? $" by {creator.Name}" : "";
+        var assignTxt = assignee != null ? $" · Assigned to {assignee.Name}" : "";
+
         lead.Activities = new List<LeadActivity>
         {
-            new() { LeadId = lead.Id, Date = TodayStr(), Text = $"Lead created from {lead.Source}" }
+            new() { LeadId = lead.Id, Date = TodayStr(), Text = $"Lead created{byTxt} from {lead.Source}{assignTxt}" }
         };
         _db.Leads.Add(lead);
-        _db.ActivityLogs.Add(new ActivityLog { Date = TodayStr(), Text = $"New lead: {lead.Company}" });
+        _db.ActivityLogs.Add(new ActivityLog { Date = TodayStr(), Text = $"New lead: {lead.Company}{byTxt}" });
         await _db.SaveChangesAsync();
         return Ok(lead);
     }
@@ -154,11 +174,16 @@ public class LeadsController : ControllerBase
         if (l == null) return NotFound();
 
         var oldStage = l.StageId;
+        var oldOwner = l.OwnerId;
         l.Company = input.Company;
         l.ContactName = input.ContactName;
         l.Value = input.Value;
+        l.RecurringValue = input.RecurringValue;
+        l.RecurringCycle = string.IsNullOrWhiteSpace(input.RecurringCycle) ? "Monthly" : input.RecurringCycle;
         l.StageId = input.StageId;
         l.OwnerId = input.OwnerId;
+        if (string.IsNullOrWhiteSpace(l.CreatedById) && !string.IsNullOrWhiteSpace(input.CreatedById))
+            l.CreatedById = input.CreatedById;
         l.Source = input.Source;
         l.Phone = input.Phone ?? "";
         l.Email = input.Email ?? "";
@@ -171,6 +196,14 @@ public class LeadsController : ControllerBase
             var stName = st?.Name ?? l.StageId;
             _db.LeadActivities.Add(new LeadActivity { LeadId = l.Id, Date = TodayStr(), Text = $"Moved to {stName}" });
             _db.ActivityLogs.Add(new ActivityLog { Date = TodayStr(), Text = $"{l.Company} moved to {stName}" });
+        }
+
+        if (oldOwner != l.OwnerId)
+        {
+            var assignee = await _db.TeamMembers.FindAsync(l.OwnerId);
+            var aName = assignee?.Name ?? l.OwnerId;
+            _db.LeadActivities.Add(new LeadActivity { LeadId = l.Id, Date = TodayStr(), Text = $"Assigned to {aName}" });
+            _db.ActivityLogs.Add(new ActivityLog { Date = TodayStr(), Text = $"{l.Company} assigned to {aName}" });
         }
 
         await _db.SaveChangesAsync();

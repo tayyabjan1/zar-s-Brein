@@ -228,9 +228,16 @@ export function calcFinance(data: WorkspaceData) {
   let quoteSharedVal = 0;
   let nearClosingVal = 0;
   let devInstallVal = 0;
+  let activeRecurring = 0;
+  let activeRecurringCount = 0;
   for (const l of data.leads) {
     const st = getStage(data, l.stageId);
     if (st.kind === 'lost') continue;
+    const rv = Number(l.recurringValue) || 0;
+    if (rv > 0) {
+      activeRecurring += rv;
+      activeRecurringCount += 1;
+    }
     const nm = (st.name || '').toLowerCase();
     const tg = (st.tag || '').toLowerCase();
     if (tg === 'quote' || nm.includes('quotation') || nm.includes('quote')) {
@@ -266,6 +273,8 @@ export function calcFinance(data: WorkspaceData) {
     quoteSharedVal,
     nearClosingVal,
     devInstallVal,
+    activeRecurring,
+    activeRecurringCount,
     pipeline,
     booked,
     oneTimeRec,

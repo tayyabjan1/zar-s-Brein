@@ -95,9 +95,12 @@ export interface Lead {
   id: string;
   contactName: string;
   company: string;
-  value: number;
+  value: number; // Installation / Implementation charges (One-time)
+  recurringValue?: number; // Recurring revenue (counted while lead is not Lost)
+  recurringCycle?: string; // Monthly, Quarterly, Yearly
   stageId: string;
-  ownerId: string;
+  ownerId: string; // Assigned to
+  createdById?: string; // Created by
   source: string;
   phone: string;
   email: string;

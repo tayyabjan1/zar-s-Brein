@@ -336,8 +336,23 @@ export function InspectorDrawer({
           if (v && v !== lead.company) patchLead({ company: v });
         }}
       />
-      <div style={{ fontSize: 26, fontWeight: 650, letterSpacing: '-0.02em', margin: '4px 0' }}>
-        {money(lead.value, cur)}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, margin: '8px 0 6px' }}>
+        <div style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--bg-soft)', border: '1px solid var(--line)' }}>
+          <div className="sm muted" style={{ fontSize: 11, fontWeight: 600 }}>Installation / Implementation</div>
+          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em', marginTop: 2 }}>
+            {money(lead.value, cur)}
+          </div>
+          <div className="sm muted" style={{ fontSize: 11, marginTop: 2 }}>One-time payment</div>
+        </div>
+        <div style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--bg-soft)', border: '1px solid var(--line)', opacity: st.kind === 'lost' ? 0.55 : 1 }}>
+          <div className="sm muted" style={{ fontSize: 11, fontWeight: 600 }}>Recurring revenue</div>
+          <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em', marginTop: 2, color: st.kind === 'lost' ? 'var(--muted)' : '#af52de', textDecoration: st.kind === 'lost' ? 'line-through' : 'none' }}>
+            {money(lead.recurringValue || 0, cur)}
+          </div>
+          <div className="sm muted" style={{ fontSize: 11, marginTop: 2 }}>
+            {st.kind === 'lost' ? 'Not counted (Lost)' : `${lead.recurringCycle || 'Monthly'} · Active`}
+          </div>
+        </div>
       </div>
 
       <div className="track">
@@ -360,21 +375,59 @@ export function InspectorDrawer({
           key={lead.id + '-cn'}
           onBlur={(e) => e.target.value !== lead.contactName && patchLead({ contactName: e.target.value })}
         />
-        <span>Deal value</span>
+        <span>Install / Impl. (One-time)</span>
         <input
           type="number"
           defaultValue={lead.value}
           key={lead.id + '-val'}
           onBlur={(e) => Number(e.target.value) !== lead.value && patchLead({ value: Number(e.target.value) || 0 })}
         />
-        <span>Owner</span>
-        <select value={lead.ownerId} onChange={(e) => patchLead({ ownerId: e.target.value })}>
+        <span>Recurring revenue</span>
+        <input
+          type="number"
+          defaultValue={lead.recurringValue || 0}
+          key={lead.id + '-rval'}
+          onBlur={(e) =>
+            Number(e.target.value) !== (lead.recurringValue || 0) &&
+            patchLead({ recurringValue: Number(e.target.value) || 0 })
+          }
+        />
+        <span>Recurring cycle</span>
+        <select
+          value={lead.recurringCycle || 'Monthly'}
+          onChange={(e) => patchLead({ recurringCycle: e.target.value })}
+        >
+          <option value="Monthly">Monthly</option>
+          <option value="Quarterly">Quarterly</option>
+          <option value="Yearly">Yearly</option>
+        </select>
+        <span>Assigned to</span>
+        <select
+          value={lead.ownerId}
+          onChange={(e) => {
+            const target = getUser(data, e.target.value);
+            patchLead({ ownerId: e.target.value }, `Assigned to ${target.name}`);
+          }}
+        >
           {data.team.map((u) => (
             <option key={u.id} value={u.id}>
               {u.name}
             </option>
           ))}
         </select>
+        <span>Created by</span>
+        <div className="row" style={{ gap: 8, padding: '4px 2px' }}>
+          {(() => {
+            const creator = getUser(data, lead.createdById || lead.ownerId);
+            return (
+              <>
+                <Avatar name={creator.name} color={creator.color} size={22} />
+                <span style={{ fontWeight: 500 }}>{creator.name}</span>
+                {lead.createdDate && <span className="sm muted">· {fmtDate(lead.createdDate)}</span>}
+              </>
+            );
+          })()}
+        </div>
         <span>Source</span>
         <select value={lead.source} onChange={(e) => patchLead({ source: e.target.value })}>
           {SOURCES.map((src) => (

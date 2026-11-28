@@ -129,9 +129,12 @@ public class Lead
     public string Id { get; set; } = string.Empty;
     public string ContactName { get; set; } = string.Empty;
     public string Company { get; set; } = string.Empty;
-    public decimal Value { get; set; }
+    public decimal Value { get; set; } // Installation / Implementation charges (One-time)
+    public decimal RecurringValue { get; set; } // Recurring revenue (counted while lead is not Lost)
+    public string RecurringCycle { get; set; } = "Monthly"; // Monthly, Quarterly, Yearly
     public string StageId { get; set; } = string.Empty;
-    public string OwnerId { get; set; } = string.Empty;
+    public string OwnerId { get; set; } = string.Empty; // Assigned to
+    public string CreatedById { get; set; } = string.Empty; // Created by
     public string Source { get; set; } = "Referral";
     public string Phone { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;

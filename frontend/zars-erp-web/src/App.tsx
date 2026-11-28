@@ -543,9 +543,20 @@ export default function App() {
       fields: [
         { k: 'company', label: 'Company', req: true },
         { k: 'contactName', label: 'Contact person', req: true },
-        { k: 'value', label: `Deal value (${cur})`, type: 'number' },
+        { k: 'value', label: `Installation / Implementation (${cur} · One-time)`, type: 'number' },
+        { k: 'recurringValue', label: `Recurring revenue (${cur})`, type: 'number' },
+        {
+          k: 'recurringCycle',
+          label: 'Recurring cycle',
+          type: 'select',
+          opts: [
+            ['Monthly', 'Monthly'],
+            ['Quarterly', 'Quarterly'],
+            ['Yearly', 'Yearly'],
+          ],
+        },
         { k: 'stageId', label: 'Stage', type: 'select', opts: stageOpts },
-        { k: 'ownerId', label: 'Owner', type: 'select', opts: teamOpts },
+        { k: 'ownerId', label: 'Assigned to', type: 'select', opts: teamOpts },
         { k: 'source', label: 'Source', type: 'select', opts: SOURCES },
         { k: 'phone', label: 'Phone' },
         { k: 'email', label: 'Email', type: 'email' },
@@ -556,10 +567,12 @@ export default function App() {
         ownerId: data.team.find((u) => u.role.toLowerCase().includes('sales'))?.id || me.id,
         source: 'Referral',
         value: 0,
+        recurringValue: 0,
+        recurringCycle: 'Monthly',
         nextFollowUp: relDate(2),
       },
       onSave: async (v) => {
-        await api.createLead(v);
+        await api.createLead({ ...v, createdById: me.id });
         await refresh('Lead added');
       },
     });
