@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: zars-brain-api
+    runtime: docker
+    dockerfilePath: ./backend/ZarsErp.Api/Dockerfile
+    dockerContext: .
+    envVars:
+      - key: ASPNETCORE_URLS
+        value: http://0.0.0.0:10000
+    healthCheckPath: /api/health

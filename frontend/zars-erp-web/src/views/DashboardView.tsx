@@ -41,7 +41,7 @@ export function DashboardView({
 }) {
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
-  const mobileUrl = `${window.location.origin}/mobile/`;
+  const mobileUrl = `${window.location.origin}/zars-brain.apk`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=${encodeURIComponent(mobileUrl)}`;
   const cur = data.settings.currencySymbol || 'Rs';
   const showFinance = canViewModule(currentUser, 'finance');
@@ -274,44 +274,46 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Download / Install Mobile App Card */}
+      {/* Compact 1-click Android APK Download Bar */}
       <div
-        className="card rise hov"
+        className="card rise"
         style={{
           ['--i' as string]: 9,
-          marginTop: 16,
+          marginTop: 14,
+          padding: '10px 14px',
           display: 'flex',
           alignItems: 'center',
-          gap: 16,
+          gap: 10,
           flexWrap: 'wrap',
         }}
       >
         <img
           src="/zarstech-logo.png"
-          alt="Zar's Brain Mobile"
+          alt="Zar's Brain"
           className="logo-adaptive"
-          style={{
-            width: 48,
-            height: 48,
-            objectFit: 'contain',
-            background: 'transparent',
-            flex: 'none',
-          }}
+          style={{ width: 28, height: 28, objectFit: 'contain', background: 'transparent', flex: 'none' }}
         />
-        <div style={{ flex: 1, minWidth: 200 }}>
-          <div style={{ fontWeight: 650, fontSize: 15 }}>Zar's Brain Mobile App (iPhone &amp; Android)</div>
-          <div className="sm muted">
-            Install Zar's Brain on your phone for native iOS animations, push alerts, WhatsApp product sharing &amp; on-the-go CRM.
-          </div>
+        <div style={{ flex: 1, minWidth: 160 }}>
+          <div style={{ fontWeight: 600, fontSize: 13.5 }}>Zar's Brain Android App</div>
+          <div className="sm muted" style={{ fontSize: 12 }}>One-click APK install for Android phones</div>
         </div>
-        <div className="row" style={{ gap: 8 }}>
-          <a href="/mobile/" target="_blank" rel="noopener noreferrer" className="btn">
-            <Icon name="smartphone" size={16} />
-            Open Mobile Web
+        <div className="row" style={{ gap: 6 }}>
+          <a
+            href="/zars-brain.apk"
+            download="Zars-Brain.apk"
+            className="btn pri sm"
+            style={{ padding: '6px 12px', fontSize: 12.5 }}
+          >
+            <Icon name="smartphone" size={14} />
+            Download APK
           </a>
-          <button className="btn pri" onClick={() => setMobileSheetOpen(true)}>
-            <Icon name="smartphone" size={16} />
-            Download / Install App
+          <button
+            className="btn sm"
+            style={{ padding: '6px 10px', fontSize: 12.5 }}
+            onClick={() => setMobileSheetOpen(true)}
+            title="Scan QR code on phone"
+          >
+            QR
           </button>
         </div>
       </div>
