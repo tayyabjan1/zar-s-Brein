@@ -39,6 +39,21 @@ public static class DbSeeder
                 if (!cols.Contains("ModuleAccess")) await ExecAsync("ALTER TABLE TeamMembers ADD COLUMN ModuleAccess TEXT NOT NULL DEFAULT '{}';");
             }
 
+            // Safely add Attachment columns to Payments if missing
+            var payCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA table_info('Payments');";
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    payCols.Add(reader.GetString(1));
+            }
+            if (payCols.Count > 0)
+            {
+                if (!payCols.Contains("AttachmentName")) await ExecAsync("ALTER TABLE Payments ADD COLUMN AttachmentName TEXT NOT NULL DEFAULT '';");
+                if (!payCols.Contains("AttachmentData")) await ExecAsync("ALTER TABLE Payments ADD COLUMN AttachmentData TEXT NOT NULL DEFAULT '';");
+            }
+
             await ExecAsync(@"
                 CREATE TABLE IF NOT EXISTS UserSessions (
                     Token TEXT NOT NULL PRIMARY KEY,

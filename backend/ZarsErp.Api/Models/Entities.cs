@@ -162,6 +162,8 @@ public class Payment
     public string Date { get; set; } = string.Empty;
     public string Method { get; set; } = "Bank transfer";
     public string ClientName { get; set; } = string.Empty;
+    public string AttachmentName { get; set; } = string.Empty;
+    public string AttachmentData { get; set; } = string.Empty;
 }
 
 public class Expense

@@ -609,6 +609,7 @@ export default function App() {
         { k: 'date', label: 'Date', type: 'date' },
         { k: 'method', label: 'Method', type: 'select', opts: ['Bank transfer', 'Cheque', 'Cash', 'Card'] },
         { k: 'clientName', label: 'Client name (if not a lead)' },
+        { k: 'attachmentData', label: 'Payment receipt / attachment (Image or PDF)', type: 'file', accept: 'image/*,.pdf', full: true },
       ],
       initial: {
         leadId: leadId || '',
@@ -616,6 +617,8 @@ export default function App() {
         amount: l ? Math.max(0, l.value - paidForLead(data, l.id)) : 0,
         method: 'Bank transfer',
         clientName: '',
+        attachmentData: '',
+        attachmentDataName: '',
       },
       onSave: async (v) => {
         if (!Number(v.amount)) {
@@ -628,6 +631,8 @@ export default function App() {
           date: String(v.date) || todayIso(),
           method: String(v.method),
           clientName: String(v.clientName),
+          attachmentName: String(v.attachmentDataName || ''),
+          attachmentData: String(v.attachmentData || ''),
         });
         await refresh('Payment recorded');
       },

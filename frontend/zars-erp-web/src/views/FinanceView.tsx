@@ -220,6 +220,7 @@ export function FinanceView({
                   <th>Date</th>
                   <th>Client</th>
                   <th>Method</th>
+                  <th>Receipt</th>
                   <th className="num">Amount</th>
                   <th />
                 </tr>
@@ -232,6 +233,21 @@ export function FinanceView({
                       <td className="nowrap">{fmtDateYear(p.date)}</td>
                       <td style={{ fontWeight: 500 }}>{l ? l.company : p.clientName || '—'}</td>
                       <td>{p.method}</td>
+                      <td>
+                        {p.attachmentData ? (
+                          <a
+                            href={p.attachmentData}
+                            download={p.attachmentName || `receipt-${p.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="link-btn"
+                          >
+                            📎 {p.attachmentName ? p.attachmentName.slice(0, 18) : 'View'}
+                          </a>
+                        ) : (
+                          <span className="sm muted">—</span>
+                        )}
+                      </td>
                       <td className="num">{money(p.amount, cur)}</td>
                       <td>
                         <button

@@ -628,6 +628,8 @@ export const localBackend = {
       date: p.date || todayStr(),
       method: p.method || 'Bank transfer',
       clientName: p.clientName || '',
+      attachmentName: p.attachmentName || '',
+      attachmentData: p.attachmentData || '',
     };
     ws.payments.push(np);
     addAct(ws, `Payment of ${ws.settings.currencySymbol} ${np.amount.toLocaleString()} received`);

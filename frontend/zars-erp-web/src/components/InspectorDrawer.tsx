@@ -308,6 +308,7 @@ export function InspectorDrawer({
   const st = getStage(data, lead.stageId);
   const si = data.stages.findIndex((x) => x.id === lead.stageId);
   const pd = paidForLead(data, lead.id);
+  const leadPayments = data.payments.filter((p) => p.leadId === lead.id).sort((a, b) => (a.date < b.date ? 1 : -1));
   const linkedQuotes = data.quotes.filter((q) => q.leadId === lead.id);
 
   const patchLead = async (changes: Partial<Lead>, msg?: string) => {
@@ -412,6 +413,58 @@ export function InspectorDrawer({
         <div className="sm muted">
           {money(pd, cur)} received · {money(Math.max(0, lead.value - pd), cur)} remaining
         </div>
+        {leadPayments.length > 0 && (
+          <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+            {leadPayments.map((p) => (
+              <div
+                key={p.id}
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'var(--fill)',
+                  display: 'grid',
+                  gap: 6,
+                }}
+              >
+                <div className="row" style={{ gap: 8 }}>
+                  <b style={{ fontWeight: 600, color: 'var(--green)' }}>{money(p.amount, cur)}</b>
+                  <span className="sm muted">
+                    {p.method} · {fmtDate(p.date)}
+                  </span>
+                  <span className="sp" />
+                  {p.attachmentData && (
+                    <a
+                      href={p.attachmentData}
+                      download={p.attachmentName || `receipt-${p.id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn sm"
+                      style={{ padding: '3px 9px', minHeight: 24, fontSize: 12 }}
+                    >
+                      📎 {p.attachmentName ? p.attachmentName.slice(0, 16) : 'Receipt'}
+                    </a>
+                  )}
+                </div>
+                {p.attachmentData && p.attachmentData.startsWith('data:image/') && (
+                  <a href={p.attachmentData} target="_blank" rel="noopener noreferrer">
+                    <img
+                      src={p.attachmentData}
+                      alt={p.attachmentName || 'Payment receipt'}
+                      style={{
+                        width: '100%',
+                        maxHeight: 130,
+                        objectFit: 'cover',
+                        borderRadius: 8,
+                        border: '1px solid var(--line)',
+                        display: 'block',
+                      }}
+                    />
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="dsec">
