@@ -94,15 +94,14 @@ export function NotificationBanners({
           }}
         >
           <img
-            src="/zarstech-logo.jpg"
+            src="/zarstech-logo.png"
             alt="ZarsTech"
+            className="logo-adaptive"
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 9,
-              objectFit: 'cover',
-              background: '#fff',
-              border: '1px solid var(--line)',
+              width: 34,
+              height: 34,
+              objectFit: 'contain',
+              background: 'transparent',
               flex: 'none',
               marginTop: 1,
             }}

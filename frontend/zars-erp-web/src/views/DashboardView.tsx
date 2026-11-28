@@ -287,15 +287,14 @@ export function DashboardView({
         }}
       >
         <img
-          src="/zarstech-logo.jpg"
+          src="/zarstech-logo.png"
           alt="Zar's Brain Mobile"
+          className="logo-adaptive"
           style={{
             width: 48,
             height: 48,
-            borderRadius: 12,
-            objectFit: 'cover',
-            background: '#fff',
-            border: '1px solid var(--line)',
+            objectFit: 'contain',
+            background: 'transparent',
             flex: 'none',
           }}
         />
@@ -323,14 +322,14 @@ export function DashboardView({
           <div className="sheetw">
             <div className="sheet" style={{ width: 'min(480px, 100%)', textAlign: 'center' }}>
               <img
-                src="/zarstech-logo.jpg"
+                src="/zarstech-logo.png"
                 alt="Zar's Brain"
+                className="logo-adaptive"
                 style={{
                   width: 56,
                   height: 56,
-                  borderRadius: 14,
-                  objectFit: 'cover',
-                  border: '1px solid var(--line)',
+                  objectFit: 'contain',
+                  background: 'transparent',
                   marginBottom: 10,
                 }}
               />

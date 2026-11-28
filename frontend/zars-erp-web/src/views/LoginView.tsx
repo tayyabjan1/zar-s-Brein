@@ -52,17 +52,15 @@ export function LoginView({ onSuccess }: { onSuccess: (user: TeamMember) => void
       >
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <img
-            src="/zarstech-logo.jpg"
+            src="/zarstech-logo.png"
             alt="ZarsTech"
+            className="logo-adaptive"
             style={{
-              width: 68,
-              height: 68,
-              borderRadius: 16,
-              objectFit: 'cover',
-              background: '#fff',
-              border: '1px solid var(--line)',
-              boxShadow: '0 4px 16px rgba(0,0,0,0.1)',
-              marginBottom: 14,
+              width: 72,
+              height: 72,
+              objectFit: 'contain',
+              background: 'transparent',
+              marginBottom: 12,
             }}
           />
           <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, letterSpacing: '-0.025em' }}>Zar's Brain</h1>

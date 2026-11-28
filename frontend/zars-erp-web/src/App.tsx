@@ -138,9 +138,32 @@ export default function App() {
     'Notification' in window ? Notification.permission : 'unsupported'
   );
   const lastActivityIdRef = useRef<number | null>(null);
-  const [theme, setTheme] = useState<'auto' | 'light' | 'dark'>(
-    () => (localStorage.getItem('zars-theme') as 'auto' | 'light' | 'dark') || 'auto'
-  );
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('zars-theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+  const [updatingApp, setUpdatingApp] = useState(false);
+
+  const handleAppUpdate = async () => {
+    setUpdatingApp(true);
+    try {
+      const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
+      const info = res.ok ? await res.json() : null;
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update()));
+      }
+      showToast(info?.version ? `Updating to Zar's Brain v${info.version}...` : 'Updating to latest version...');
+      window.setTimeout(() => window.location.reload(), 650);
+    } catch {
+      window.location.reload();
+    }
+  };
 
   const toastTimer = useRef<number | null>(null);
   const segRef = useRef<HTMLElement>(null);
@@ -267,8 +290,7 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'auto') root.removeAttribute('data-theme');
-    else root.setAttribute('data-theme', theme);
+    root.setAttribute('data-theme', theme);
     localStorage.setItem('zars-theme', theme);
   }, [theme]);
 
@@ -306,9 +328,10 @@ export default function App() {
       <div style={{ display: 'grid', placeItems: 'center', height: '100vh', padding: 24 }}>
         <div className="card" style={{ maxWidth: 360, textAlign: 'center', padding: 32 }}>
           <img
-            src="/zarstech-logo.jpg"
+            src="/zarstech-logo.png"
             alt="ZarsTech"
-            style={{ width: 64, height: 64, borderRadius: 14, objectFit: 'cover', marginBottom: 14 }}
+            className="logo-adaptive"
+            style={{ width: 64, height: 64, objectFit: 'contain', marginBottom: 14 }}
           />
           <h2 style={{ margin: '0 0 8px' }}>Zar's Brain</h2>
           <p className="muted">Checking session...</p>
@@ -333,9 +356,10 @@ export default function App() {
       <div style={{ display: 'grid', placeItems: 'center', height: '100vh', padding: 24 }}>
         <div className="card" style={{ maxWidth: 420, textAlign: 'center', padding: 32 }}>
           <img
-            src="/zarstech-logo.jpg"
+            src="/zarstech-logo.png"
             alt="ZarsTech"
-            style={{ width: 64, height: 64, borderRadius: 14, objectFit: 'cover', marginBottom: 14 }}
+            className="logo-adaptive"
+            style={{ width: 64, height: 64, objectFit: 'contain', marginBottom: 14 }}
           />
           <h2 style={{ margin: '0 0 8px' }}>Zar's Brain</h2>
           {loadErr ? (
@@ -785,7 +809,7 @@ export default function App() {
             <i />
           </div>
           <div className="brand">
-            <img src="/zarstech-logo.jpg" alt="ZarsTech" className="brand-logo" />
+            <img src="/zarstech-logo.png" alt="ZarsTech" className="brand-logo" />
             <div>
               Zar's Brain
               <span className="brand-sub">ZarsTech</span>
@@ -823,11 +847,8 @@ export default function App() {
             </button>
           </div>
           <div className="side-foot">
-            <button
-              className="link-btn"
-              onClick={() => setTheme((t) => (t === 'auto' ? 'light' : t === 'light' ? 'dark' : 'auto'))}
-            >
-              Theme: {theme}
+            <button className="link-btn" onClick={handleAppUpdate} disabled={updatingApp}>
+              {updatingApp ? 'Updating...' : 'Update app'}
             </button>
             <span className="sp" />
             <button className="link-btn" style={{ color: 'var(--red)' }} onClick={handleLogout}>
@@ -858,6 +879,29 @@ export default function App() {
             )}
 
             <div className="acts">
+              <button
+                className="theme-sw"
+                title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} mode`}
+                aria-label="Toggle Light or Dark mode"
+                onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              >
+                <span className={theme === 'light' ? 'on' : ''}>
+                  <Icon name="sun" size={14} />
+                </span>
+                <span className={theme === 'dark' ? 'on' : ''}>
+                  <Icon name="moon" size={14} />
+                </span>
+              </button>
+              <button
+                className="ib"
+                style={{ width: 34, height: 34 }}
+                title="Check for App Update"
+                aria-label="Update App"
+                disabled={updatingApp}
+                onClick={handleAppUpdate}
+              >
+                <Icon name="refresh" size={15} />
+              </button>
               <button
                 className="ib"
                 style={{ position: 'relative', width: 34, height: 34 }}
