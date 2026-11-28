@@ -4,6 +4,16 @@ set -euo pipefail
 APP_DIR="/opt/zars-brain"
 REPO_URL="https://github.com/tayyabjan1/zar-s-Brein.git"
 
+# Add 2GB swap on 1GB RAM instances (like t3.micro) so Docker builds never OOM
+if [ ! -f /swapfile ]; then
+  echo "==> Creating 2GB swap file for smooth Docker builds..."
+  sudo fallocate -l 2G /swapfile
+  sudo chmod 600 /swapfile
+  sudo mkswap /swapfile
+  sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+fi
+
 echo "==> Installing Docker & Git if needed..."
 if ! command -v docker >/dev/null 2>&1; then
   sudo apt-get update -y
