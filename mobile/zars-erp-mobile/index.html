@@ -303,11 +303,12 @@ const API_KEY='zars-m-api';
 const getApiUrl=()=>{
  let stored=(localStorage.getItem(API_KEY)||'').trim().replace(/\/+$/,'');
  const isLocalHost=location.hostname==='localhost'||location.hostname==='127.0.0.1';
+ const isVercel=/vercel\.app$/i.test(location.hostname);
  if(stored&&(location.protocol==='https:'||!isLocalHost)&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(stored)){
   try{localStorage.removeItem(API_KEY)}catch(_){}
   stored='';
  }
- return stored||(isLocalHost?'http://localhost:5270':'');
+ return stored||(isLocalHost?'http://localhost:5270':(!isVercel&&location.origin&&location.origin.startsWith('http')?location.origin:''));
 };
 const I={
  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
