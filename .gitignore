@@ -14,7 +14,11 @@ backend/ZarsErp.Api/wwwroot/
 **/.vite/
 npm-debug.log*
 
-# Vercel / OS
+# Vercel / OS / Secrets
+.env
+.env.*
+*.pem
+*.key
 .vercel
 .DS_Store
 Thumbs.db

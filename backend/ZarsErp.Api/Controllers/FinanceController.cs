@@ -23,6 +23,20 @@ public class FinanceController : ControllerBase
     public async Task<IActionResult> CreatePayment([FromBody] Payment payment)
     {
         if (payment.Amount <= 0) return BadRequest(new { error = "Amount must be greater than zero." });
+        if (!string.IsNullOrWhiteSpace(payment.AttachmentData))
+        {
+            if (payment.AttachmentData.Length > 7_000_000)
+                return BadRequest(new { error = "Attachment exceeds maximum size of 5 MB." });
+            var validMime =
+                payment.AttachmentData.StartsWith("data:image/png;base64,", StringComparison.OrdinalIgnoreCase) ||
+                payment.AttachmentData.StartsWith("data:image/jpeg;base64,", StringComparison.OrdinalIgnoreCase) ||
+                payment.AttachmentData.StartsWith("data:image/jpg;base64,", StringComparison.OrdinalIgnoreCase) ||
+                payment.AttachmentData.StartsWith("data:image/webp;base64,", StringComparison.OrdinalIgnoreCase) ||
+                payment.AttachmentData.StartsWith("data:image/gif;base64,", StringComparison.OrdinalIgnoreCase) ||
+                payment.AttachmentData.StartsWith("data:application/pdf;base64,", StringComparison.OrdinalIgnoreCase);
+            if (!validMime)
+                return BadRequest(new { error = "Only PNG, JPEG, WebP, GIF, and PDF receipts are allowed." });
+        }
         payment.Id = NewId("y");
         payment.Date = string.IsNullOrWhiteSpace(payment.Date) ? TodayStr() : payment.Date;
         if (string.IsNullOrWhiteSpace(payment.LeadId)) payment.LeadId = null;
