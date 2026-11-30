@@ -24,6 +24,7 @@ COPY --from=backend /app/publish .
 COPY --from=frontend /src/frontend/zars-erp-web/dist ./wwwroot
 RUN mkdir -p /app/data
 ENV ASPNETCORE_URLS=http://0.0.0.0:5270
+ENV URLS=http://0.0.0.0:5270
 ENV ASPNETCORE_ENVIRONMENT=Production
 EXPOSE 5270
-ENTRYPOINT ["dotnet", "ZarsErp.Api.dll"]
+ENTRYPOINT ["dotnet", "ZarsErp.Api.dll", "--urls", "http://0.0.0.0:5270"]
