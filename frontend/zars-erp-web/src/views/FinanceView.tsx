@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { api } from '../api';
 import type { Expense, MarketingChannel, WorkspaceData } from '../types';
 import {
@@ -35,13 +36,60 @@ export function FinanceView({
   onEditChannel,
   onRefresh,
 }: Props) {
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const cur = data.settings.currencySymbol || 'Rs';
-  const f = calcFinance(data);
+  const f = calcFinance(data, fromDate || undefined, toDate || undefined);
   const m = lastSixMonths();
+
+  const inRange = (d: string) => {
+    if (!d) return !fromDate && !toDate;
+    if (fromDate && d < fromDate) return false;
+    if (toDate && d > toDate) return false;
+    return true;
+  };
+
+  const setThisMonth = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const mo = String(now.getMonth() + 1).padStart(2, '0');
+    const lastDay = String(new Date(y, now.getMonth() + 1, 0).getDate()).padStart(2, '0');
+    setFromDate(`${y}-${mo}-01`);
+    setToDate(`${y}-${mo}-${lastDay}`);
+  };
+
+  const setLast30 = () => {
+    const now = new Date();
+    const past = new Date(now);
+    past.setDate(past.getDate() - 30);
+    setFromDate(past.toISOString().slice(0, 10));
+    setToDate(now.toISOString().slice(0, 10));
+  };
+
+  const dateFilterBar = (
+    <div className="toolbar" style={{ marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+      <span className="sm muted" style={{ fontWeight: 600 }}>Date range:</span>
+      <label className="row sm" style={{ gap: 6 }}>
+        <span className="muted">From</span>
+        <input type="date" className="inp" style={{ padding: '5px 8px', width: 142 }} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+      </label>
+      <label className="row sm" style={{ gap: 6 }}>
+        <span className="muted">To</span>
+        <input type="date" className="inp" style={{ padding: '5px 8px', width: 142 }} value={toDate} onChange={(e) => setToDate(e.target.value)} />
+      </label>
+      <button type="button" className="btn sm" onClick={setThisMonth}>This month</button>
+      <button type="button" className="btn sm" onClick={setLast30}>Last 30 days</button>
+      {(fromDate || toDate) && (
+        <button type="button" className="btn sm" onClick={() => { setFromDate(''); setToDate(''); }}>
+          Clear
+        </button>
+      )}
+    </div>
+  );
 
   if (sub === 'overview') {
     const cats = EXP_CATS.map((c) => {
-      const v = data.expenses.filter((e) => e.category === c).reduce((s, e) => s + e.amount, 0);
+      const v = data.expenses.filter((e) => e.category === c && inRange(e.date)).reduce((s, e) => s + e.amount, 0);
       return { name: c, color: EXP_COLORS[c], value: v, fmt: compactMoney(v, cur) };
     });
 
@@ -49,12 +97,12 @@ export function FinanceView({
       {
         name: 'Received',
         color: '#30b14c',
-        values: m.map(([k]) => data.payments.filter((p) => !!p.leadId && p.date.startsWith(k)).reduce((s, p) => s + p.amount, 0)),
+        values: m.map(([k]) => data.payments.filter((p) => !!p.leadId && p.date.startsWith(k) && inRange(p.date)).reduce((s, p) => s + p.amount, 0)),
       },
       {
         name: 'Expenses',
         color: '#ff9f0a',
-        values: m.map(([k]) => data.expenses.filter((e) => e.date.startsWith(k)).reduce((s, e) => s + e.amount, 0)),
+        values: m.map(([k]) => data.expenses.filter((e) => e.date.startsWith(k) && inRange(e.date)).reduce((s, e) => s + e.amount, 0)),
       },
     ];
 
@@ -67,6 +115,7 @@ export function FinanceView({
 
     return (
       <>
+        {dateFilterBar}
         <div className="grid g4">
           <div className="card kpi rise hov" style={{ ['--i' as string]: 0 }}>
             <div className="l">
@@ -198,9 +247,11 @@ export function FinanceView({
 
   if (sub === 'income') {
     const rcv = f.won.map((l) => ({ l, p: paidForLead(data, l.id) })).filter((x) => x.p < x.l.value);
-    const sortedPayments = data.payments.filter((p) => !!p.leadId).sort((a, b) => (a.date < b.date ? 1 : -1));
+    const sortedPayments = data.payments.filter((p) => !!p.leadId && inRange(p.date)).sort((a, b) => (a.date < b.date ? 1 : -1));
     return (
-      <div className="grid g12">
+      <>
+        {dateFilterBar}
+        <div className="grid g12">
         <div className="card rise">
           <h3>
             Receivables
@@ -301,25 +352,28 @@ export function FinanceView({
           </div>
         </div>
       </div>
+      </>
     );
   }
 
   if (sub === 'expenses') {
+    const filteredExp = data.expenses.filter((e) => inRange(e.date));
     const expSeries = [
       {
         name: 'Expenses',
         color: '#5856d6',
-        values: m.map(([k]) => data.expenses.filter((e) => e.date.startsWith(k)).reduce((s, e) => s + e.amount, 0)),
+        values: m.map(([k]) => filteredExp.filter((e) => e.date.startsWith(k)).reduce((s, e) => s + e.amount, 0)),
       },
     ];
     const maxCat = Math.max(
       1,
-      ...EXP_CATS.map((k) => data.expenses.filter((e) => e.category === k).reduce((s, e) => s + e.amount, 0))
+      ...EXP_CATS.map((k) => filteredExp.filter((e) => e.category === k).reduce((s, e) => s + e.amount, 0))
     );
-    const sortedExp = [...data.expenses].sort((a, b) => (a.date < b.date ? 1 : -1));
+    const sortedExp = [...filteredExp].sort((a, b) => (a.date < b.date ? 1 : -1));
 
     return (
       <>
+        {dateFilterBar}
         <div className="grid g21">
           <div className="card rise">
             <h3>Monthly expenses</h3>

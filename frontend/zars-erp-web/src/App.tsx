@@ -12,7 +12,7 @@ import {
   sendBrowserPush,
 } from './components/Notifications';
 import { Spotlight } from './components/Spotlight';
-import type { Expense, Goal, MarketingChannel, ProjectTask, TeamMember, WorkspaceData } from './types';
+import type { Expense, Goal, Lead, MarketingChannel, ProjectTask, TeamMember, WorkspaceData } from './types';
 import {
   calcFinance,
   canEditModule,
@@ -606,13 +606,184 @@ export default function App() {
       },
     });
 
-  const openNewPayment = (leadId?: string) => {
+  const handleMoveLeadStage = async (lead: Lead, targetStageId: string) => {
+    if (lead.stageId === targetStageId) return;
+    const target = data.stages.find((s) => s.id === targetStageId);
+    const nameLower = (target?.name || '').toLowerCase();
+
+    // 7. Shift to Development -> ask for Due Date, Developer (from Development dept), Requirements -> auto-create Task
+    if (nameLower.includes('develop') || /\bdev\b/.test(nameLower)) {
+      const devUsers = data.team.filter((u) => (u.department || '').toLowerCase().includes('dev'));
+      const devPool = devUsers.length > 0 ? devUsers : data.team;
+      const devOpts: [string, string][] = devPool.map((u) => [
+        u.id,
+        `${u.name}${u.department ? ` (${u.department})` : ''}`,
+      ]);
+      setSheet({
+        title: `Shift ${lead.company} to ${target?.name || 'Development'}`,
+        note: 'A development task with client name & requirements will be automatically created for the assigned developer.',
+        okLabel: 'Shift & Create Task',
+        fields: [
+          { k: 'devDueDate', label: 'Development due date', type: 'date', req: true },
+          { k: 'devAssignedToId', label: 'Assign developer', type: 'select', opts: devOpts, req: true },
+          { k: 'devRequirements', label: 'Development requirements (Description)', type: 'textarea', req: true, full: true },
+        ],
+        initial: {
+          devDueDate: lead.devDueDate || relDate(7),
+          devAssignedToId: lead.devAssignedToId || devPool[0]?.id || me.id,
+          devRequirements: lead.devRequirements || lead.notes || '',
+        },
+        onSave: async (v) => {
+          const dueDate = String(v.devDueDate || relDate(7));
+          const devId = String(v.devAssignedToId || devPool[0]?.id || me.id);
+          const reqs = String(v.devRequirements || '').trim();
+          await api.updateLead(lead.id, {
+            ...lead,
+            stageId: targetStageId,
+            devDueDate: dueDate,
+            devAssignedToId: devId,
+            devRequirements: reqs,
+          });
+          // Ensure a "Client Developments" project exists
+          let devProj = data.projects.find((p) => p.name.toLowerCase().includes('client development'));
+          if (!devProj) {
+            devProj = await api.createProject({
+              name: 'Client Developments',
+              client: 'ZarsTech Clients',
+              color: '#0a84ff',
+              startDate: todayIso(),
+              dueDate: relDate(90),
+              members: [devId],
+            });
+          }
+          await api.createTask({
+            projectId: devProj.id,
+            title: `${lead.company} — Development`,
+            assignedToId: devId,
+            status: 'todo',
+            priority: 'High',
+            dueDate,
+            description: `Client: ${lead.company} (${lead.contactName || 'Contact'})\nRequirements:\n${reqs}`,
+            leadId: lead.id,
+            clientName: lead.company,
+          });
+          const devName = getUser(data, devId).name;
+          await api.addLeadNote(lead.id, `Development task assigned to ${devName} (Due: ${dueDate})`);
+          await refresh(`Shifted to ${target?.name} & task assigned to ${devName}`);
+        },
+      });
+      return;
+    }
+
+    // 8a. Shift to Trial -> ask for Trial Period From - To
+    if (nameLower.includes('trial') || nameLower.includes('trail')) {
+      setSheet({
+        title: `Shift ${lead.company} to ${target?.name || 'Trial'}`,
+        okLabel: 'Save Trial Period',
+        fields: [
+          { k: 'trialStartDate', label: 'Trial period from', type: 'date', req: true },
+          { k: 'trialEndDate', label: 'Trial period to', type: 'date', req: true },
+        ],
+        initial: {
+          trialStartDate: lead.trialStartDate || todayIso(),
+          trialEndDate: lead.trialEndDate || relDate(14),
+        },
+        onSave: async (v) => {
+          const from = String(v.trialStartDate || todayIso());
+          const to = String(v.trialEndDate || relDate(14));
+          await api.updateLead(lead.id, {
+            ...lead,
+            stageId: targetStageId,
+            trialStartDate: from,
+            trialEndDate: to,
+          });
+          await api.addLeadNote(lead.id, `Trial period set: ${from} to ${to}`);
+          await refresh(`Shifted to ${target?.name} (${from} – ${to})`);
+        },
+      });
+      return;
+    }
+
+    // 8b. Shift to Support -> ask for Support Date & Time From - To
+    if (nameLower.includes('support')) {
+      setSheet({
+        title: `Shift ${lead.company} to ${target?.name || 'Support'}`,
+        okLabel: 'Save Support Schedule',
+        fields: [
+          { k: 'supportDate', label: 'Support date', type: 'date', req: true, full: true },
+          { k: 'supportTimeFrom', label: 'Support time from (e.g. 09:00 AM)', req: true },
+          { k: 'supportTimeTo', label: 'Support time to (e.g. 06:00 PM)', req: true },
+        ],
+        initial: {
+          supportDate: lead.supportDate || todayIso(),
+          supportTimeFrom: lead.supportTimeFrom || '09:00 AM',
+          supportTimeTo: lead.supportTimeTo || '06:00 PM',
+        },
+        onSave: async (v) => {
+          const sDate = String(v.supportDate || todayIso());
+          const sFrom = String(v.supportTimeFrom || '');
+          const sTo = String(v.supportTimeTo || '');
+          await api.updateLead(lead.id, {
+            ...lead,
+            stageId: targetStageId,
+            supportDate: sDate,
+            supportTimeFrom: sFrom,
+            supportTimeTo: sTo,
+          });
+          await api.addLeadNote(lead.id, `Support scheduled: ${sDate} (${sFrom} – ${sTo})`);
+          await refresh(`Shifted to ${target?.name}`);
+        },
+      });
+      return;
+    }
+
+    await api.updateLead(lead.id, { ...lead, stageId: targetStageId });
+    await refresh(`Moved to ${target?.name || 'stage'}`);
+  };
+
+  const openLeadReminder = (lead: Lead) => {
+    const cleanPhone = (lead.phone || '').replace(/[^\d+]/g, '');
+    const defaultMsg = `Assalam-o-Alaikum ${lead.contactName || lead.company},\nThis is a friendly follow-up reminder from ${data.settings.companyName || 'ZarsTech'} regarding ${lead.company}.${lead.nextFollowUp ? `\nScheduled follow-up: ${lead.nextFollowUp}` : ''}${lead.installationDate ? `\nInstallation date: ${lead.installationDate}` : ''}`;
+    setSheet({
+      title: `Send Reminder — ${lead.company}`,
+      okLabel: cleanPhone ? 'Open WhatsApp & Log' : 'Copy & Log Reminder',
+      fields: [
+        { k: 'channel', label: 'Send via', type: 'select', opts: [['whatsapp', 'WhatsApp'], ['copy', 'Copy message only']], full: true },
+        { k: 'message', label: 'Reminder message', type: 'textarea', req: true, full: true },
+      ],
+      initial: {
+        channel: cleanPhone ? 'whatsapp' : 'copy',
+        message: defaultMsg,
+      },
+      onSave: async (v) => {
+        const msg = String(v.message || '').trim();
+        if (String(v.channel) === 'whatsapp') {
+          const url = `https://wa.me/${cleanPhone.replace(/^\+/, '')}?text=${encodeURIComponent(msg)}`;
+          window.open(url, '_blank', 'noopener,noreferrer');
+        } else {
+          try {
+            await navigator.clipboard.writeText(msg);
+          } catch {
+            /* ignore */
+          }
+        }
+        await api.addLeadNote(lead.id, `Reminder sent (${String(v.channel) === 'whatsapp' ? 'WhatsApp' : 'Copied'}): ${msg.slice(0, 90)}`);
+        await refresh('Reminder logged');
+      },
+    });
+  };
+
+  const openNewPayment = (
+    leadId?: string,
+    preset?: { paymentType?: 'One-time' | 'Recurring'; billingCycle?: string; billingMonth?: string; amount?: number }
+  ) => {
     if (!data.leads.length) {
       showToast('Add a lead first — payments can only be recorded for leads.');
       return;
     }
     const targetLeadId = leadId || data.leads[0]?.id || '';
     const l = data.leads.find((x) => x.id === targetLeadId) || null;
+    const defaultType = preset?.paymentType || 'One-time';
     setSheet({
       title: 'Record lead payment',
       fields: [
@@ -628,15 +799,17 @@ export default function App() {
         { k: 'date', label: 'Date', type: 'date' },
         { k: 'paymentType', label: 'Revenue type', type: 'select', opts: ['One-time', 'Recurring'] },
         { k: 'billingCycle', label: 'Recurring cycle', type: 'select', opts: [['', 'None (One-time)'], ['Monthly', 'Monthly'], ['Quarterly', 'Quarterly'], ['Yearly', 'Yearly']] },
-        { k: 'method', label: 'Method', type: 'select', opts: ['Bank transfer', 'Cheque', 'Cash', 'Card'], full: true },
+        { k: 'billingMonth', label: 'Billing month (for Monthly Hisab, e.g. 2026-11)' },
+        { k: 'method', label: 'Method', type: 'select', opts: ['Bank transfer', 'Cheque', 'Cash', 'Card'] },
         { k: 'attachmentData', label: 'Payment receipt / attachment (Image or PDF)', type: 'file', accept: 'image/*,.pdf', full: true },
       ],
       initial: {
         leadId: targetLeadId,
         date: todayIso(),
-        amount: l ? Math.max(0, l.value - paidForLead(data, l.id)) : 0,
-        paymentType: 'One-time',
-        billingCycle: '',
+        amount: preset?.amount ?? (l ? Math.max(0, l.value - paidForLead(data, l.id)) : 0),
+        paymentType: defaultType,
+        billingCycle: preset?.billingCycle ?? (defaultType === 'Recurring' ? 'Monthly' : ''),
+        billingMonth: preset?.billingMonth ?? (defaultType === 'Recurring' ? todayIso().slice(0, 7) : ''),
         method: 'Bank transfer',
         attachmentData: '',
         attachmentDataName: '',
@@ -651,12 +824,14 @@ export default function App() {
           return;
         }
         const pType = String(v.paymentType) === 'Recurring' ? 'Recurring' : 'One-time';
+        const dt = String(v.date) || todayIso();
         await api.createPayment({
           leadId: String(v.leadId),
           amount: Number(v.amount),
-          date: String(v.date) || todayIso(),
+          date: dt,
           paymentType: pType,
           billingCycle: pType === 'Recurring' ? String(v.billingCycle || 'Monthly') : '',
+          billingMonth: pType === 'Recurring' ? String(v.billingMonth || dt.slice(0, 7)) : '',
           method: String(v.method),
           clientName: '',
           attachmentName: String(v.attachmentDataName || ''),
@@ -1137,9 +1312,12 @@ export default function App() {
               <LeadsView
                 data={data}
                 sub={sub || 'board'}
+                currentUser={me}
                 onOpenLead={(id) => setDrawer({ kind: 'lead', id })}
                 onNewLead={openNewLead}
                 onNewStage={openNewStage}
+                onMoveLeadStage={handleMoveLeadStage}
+                onRemindLead={openLeadReminder}
                 onRefresh={refresh}
                 onError={showToast}
               />
@@ -1231,7 +1409,9 @@ export default function App() {
           drawer={drawer}
           onClose={() => setDrawer(null)}
           onRefresh={refresh}
-          onRecordPayment={(lid) => openNewPayment(lid)}
+          onMoveLeadStage={handleMoveLeadStage}
+          onRemindLead={openLeadReminder}
+          onRecordPayment={(lid, preset) => openNewPayment(lid, preset)}
           onNewQuoteForLead={(lid) => createAndOpenQuote(lid)}
           onOpenQuote={(qid) => {
             setDrawer(null);

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { api } from '../api';
 import type { AccessLevel, TeamMember, WorkspaceData } from '../types';
-import { ALL_MODULES, canEditModule, defaultModuleAccess, getModuleAccess } from '../utils';
+import { ALL_MODULES, canEditModule, defaultModuleAccess, getModuleAccess, parseDepartments } from '../utils';
 import { Avatar, Chip, KpiCard } from '../components/Charts';
 
 const ROLE_COLORS: Record<string, string> = {
@@ -41,10 +41,22 @@ export function UsersView({
 }) {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
+  const [deptFilter, setDeptFilter] = useState('all');
+  const [newDept, setNewDept] = useState('');
   const [editing, setEditing] = useState<TeamMember | null>(null);
   const [isNewModal, setIsNewModal] = useState(false);
 
+  const departments = parseDepartments(data.settings);
   const canManageUsers = canEditModule(currentUser, 'users');
+
+  const saveDepartments = async (next: string[], msg: string) => {
+    try {
+      await api.updateSettings({ ...data.settings, departments: next.join(',') });
+      await onRefresh(msg);
+    } catch (err) {
+      onError((err as Error).message || 'Could not update departments');
+    }
+  };
 
   if (openNewUserSignal && !isNewModal && !editing && canManageUsers) {
     onClearNewUserSignal();
@@ -145,6 +157,7 @@ export function UsersView({
         {editing && (
           <UserAccessSheet
             user={editing}
+            departments={departments}
             isNew={isNewModal}
             isSelf={editing.id === currentUser.id}
             onClose={() => {
@@ -166,7 +179,8 @@ export function UsersView({
   const filtered = data.team.filter(
     (u) =>
       (roleFilter === 'all' || u.systemRole === roleFilter) &&
-      (!search || `${u.name} ${u.username} ${u.email} ${u.role}`.toLowerCase().includes(search.toLowerCase()))
+      (deptFilter === 'all' || (u.department || 'General') === deptFilter) &&
+      (!search || `${u.name} ${u.username} ${u.email} ${u.role} ${u.department || ''}`.toLowerCase().includes(search.toLowerCase()))
   );
 
   const fmtLastLogin = (iso?: string | null) => {
@@ -194,6 +208,71 @@ export function UsersView({
         <KpiCard label="Managers" value={String(managerCount)} detail="Custom module permissions" color="#ff9f0a" index={3} />
       </div>
 
+      {/* Departments Manager */}
+      <div className="card rise" style={{ marginBottom: 14, padding: '12px 16px' }}>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <b style={{ fontSize: 13.5 }}>Departments</b>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', flex: 1 }}>
+            {departments.map((d) => (
+              <span
+                key={d}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '4px 10px',
+                  borderRadius: 980,
+                  fontSize: 12.5,
+                  fontWeight: 500,
+                  background: 'var(--bg-soft)',
+                  border: '1px solid var(--line)',
+                }}
+              >
+                {d}
+                {canManageUsers && departments.length > 1 && (
+                  <button
+                    type="button"
+                    style={{ border: 0, background: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 0, fontSize: 13 }}
+                    title={`Remove ${d}`}
+                    onClick={() => saveDepartments(departments.filter((x) => x !== d), `Department "${d}" removed`)}
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+          {canManageUsers && (
+            <form
+              className="row"
+              style={{ gap: 6 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const name = newDept.trim();
+                if (!name) return;
+                if (departments.some((x) => x.toLowerCase() === name.toLowerCase())) {
+                  onError('Department already exists.');
+                  return;
+                }
+                setNewDept('');
+                saveDepartments([...departments, name], `Department "${name}" added`);
+              }}
+            >
+              <input
+                className="inp"
+                style={{ width: 165, padding: '6px 10px', fontSize: 12.5 }}
+                placeholder="New department..."
+                value={newDept}
+                onChange={(e) => setNewDept(e.target.value)}
+              />
+              <button className="btn pri sm" type="submit">
+                + Add
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+
       <div className="toolbar">
         <input
           className="inp s"
@@ -208,6 +287,14 @@ export function UsersView({
           <option value="Manager">Manager</option>
           <option value="Member">Member</option>
         </select>
+        <select className="sel" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
+          <option value="all">All departments</option>
+          {departments.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="card rise" style={{ padding: 6 }}>
@@ -216,6 +303,7 @@ export function UsersView({
             <thead>
               <tr>
                 <th>User</th>
+                <th>Department</th>
                 <th>Username</th>
                 <th>Role</th>
                 <th>Module Access</th>
@@ -246,6 +334,9 @@ export function UsersView({
                             <div className="sm muted">{u.role}</div>
                           </div>
                         </div>
+                      </td>
+                      <td>
+                        <Chip text={u.department || 'General'} color="#5856d6" />
                       </td>
                       <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 13 }}>@{u.username}</td>
                       <td>
@@ -292,6 +383,7 @@ export function UsersView({
       {editing && (
         <UserAccessSheet
           user={editing}
+          departments={departments}
           isNew={isNewModal}
           isSelf={editing.id === currentUser.id}
           onClose={() => {
@@ -312,6 +404,7 @@ export function UsersView({
 
 function UserAccessSheet({
   user,
+  departments,
   isNew,
   isSelf,
   onClose,
@@ -319,6 +412,7 @@ function UserAccessSheet({
   onError,
 }: {
   user: TeamMember;
+  departments: string[];
   isNew: boolean;
   isSelf: boolean;
   onClose: () => void;
@@ -329,6 +423,7 @@ function UserAccessSheet({
   const [username, setUsername] = useState(user.username);
   const [email, setEmail] = useState(user.email);
   const [role, setRole] = useState(user.role);
+  const [department, setDepartment] = useState(user.department || departments[0] || 'General');
   const [systemRole, setSystemRole] = useState<TeamMember['systemRole']>(user.systemRole || 'Member');
   const [color, setColor] = useState(user.color || '#0071e3');
   const [password, setPassword] = useState('');
@@ -358,6 +453,7 @@ function UserAccessSheet({
           username: username.trim().toLowerCase(),
           email: email.trim().toLowerCase(),
           role: role.trim() || 'Team member',
+          department,
           systemRole,
           color,
           password,
@@ -370,6 +466,7 @@ function UserAccessSheet({
           username: username.trim().toLowerCase(),
           email: email.trim().toLowerCase(),
           role: role.trim() || 'Team member',
+          department,
           systemRole,
           color,
           isActive: user.isActive,
@@ -407,6 +504,16 @@ function UserAccessSheet({
             <label>
               Job title
               <input value={role} onChange={(e) => setRole(e.target.value)} />
+            </label>
+            <label>
+              Department
+              <select value={department} onChange={(e) => setDepartment(e.target.value)}>
+                {Array.from(new Set([...departments, department].filter(Boolean))).map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
               Role preset

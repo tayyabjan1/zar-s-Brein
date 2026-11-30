@@ -129,8 +129,14 @@ public class LeadsController : ControllerBase
 
     // --- Leads ---
     [HttpGet("leads")]
-    public async Task<IActionResult> GetLeads() =>
-        Ok(await _db.Leads.Include(l => l.Activities.OrderByDescending(a => a.Id)).ToListAsync());
+    public async Task<IActionResult> GetLeads()
+    {
+        var me = HttpContext.Items["CurrentUser"] as TeamMember;
+        var isAdmin = me == null || string.Equals(me.SystemRole, "Admin", StringComparison.OrdinalIgnoreCase);
+        var all = await _db.Leads.Include(l => l.Activities.OrderByDescending(a => a.Id)).ToListAsync();
+        var visible = isAdmin ? all : all.Where(l => l.OwnerId == me!.Id || l.CreatedById == me!.Id).ToList();
+        return Ok(visible);
+    }
 
     [HttpPost("leads")]
     public async Task<IActionResult> CreateLead([FromBody] Lead lead)
@@ -189,6 +195,18 @@ public class LeadsController : ControllerBase
         l.Email = input.Email ?? "";
         l.NextFollowUp = input.NextFollowUp ?? "";
         l.Notes = input.Notes ?? "";
+        l.InstallationDate = input.InstallationDate ?? "";
+        l.SslAllotted = input.SslAllotted;
+        l.SslDomain = input.SslDomain ?? "";
+        l.SslExpiryDate = input.SslExpiryDate ?? "";
+        l.TrialStartDate = input.TrialStartDate ?? "";
+        l.TrialEndDate = input.TrialEndDate ?? "";
+        l.SupportDate = input.SupportDate ?? "";
+        l.SupportTimeFrom = input.SupportTimeFrom ?? "";
+        l.SupportTimeTo = input.SupportTimeTo ?? "";
+        l.DevDueDate = input.DevDueDate ?? "";
+        l.DevAssignedToId = input.DevAssignedToId ?? "";
+        l.DevRequirements = input.DevRequirements ?? "";
 
         if (oldStage != l.StageId)
         {

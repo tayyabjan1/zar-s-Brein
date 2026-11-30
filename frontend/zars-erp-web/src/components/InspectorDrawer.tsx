@@ -21,7 +21,12 @@ interface Props {
   drawer: { kind: 'task' | 'lead'; id: string };
   onClose: () => void;
   onRefresh: (msg?: string) => Promise<void>;
-  onRecordPayment: (leadId: string) => void;
+  onMoveLeadStage: (lead: Lead, targetStageId: string) => Promise<void>;
+  onRemindLead: (lead: Lead) => void;
+  onRecordPayment: (
+    leadId: string,
+    preset?: { paymentType?: 'One-time' | 'Recurring'; billingCycle?: string; billingMonth?: string; amount?: number }
+  ) => void;
   onNewQuoteForLead: (leadId: string) => void;
   onOpenQuote: (quoteId: string) => void;
 }
@@ -31,6 +36,8 @@ export function InspectorDrawer({
   drawer,
   onClose,
   onRefresh,
+  onMoveLeadStage,
+  onRemindLead,
   onRecordPayment,
   onNewQuoteForLead,
   onOpenQuote,
@@ -320,8 +327,12 @@ export function InspectorDrawer({
     <aside className="drawer" aria-label="Lead inspector">
       <div className="dh">
         <Chip text={st.name} color={st.color} />
+        {lead.sslAllotted && <Chip text="SSL" color="#34c759" />}
         <span className="sm muted">{st.probability}% likely</span>
         <span className="sp" />
+        <button className="btn sm" style={{ padding: '4px 9px', fontSize: 12 }} onClick={() => onRemindLead(lead)}>
+          🔔 Remind
+        </button>
         <button className="ib" onClick={onClose} aria-label="Close">
           <Icon name="x" size={14} />
         </button>
@@ -361,7 +372,7 @@ export function InspectorDrawer({
             key={x.id}
             style={{ ['--c' as string]: x.color }}
             className={x.id === lead.stageId ? 'cur' : i < si && x.kind !== 'lost' ? 'past' : ''}
-            onClick={() => patchLead({ stageId: x.id }, `Moved to ${x.name}`)}
+            onClick={() => onMoveLeadStage(lead, x.id)}
           >
             {x.name}
           </button>
@@ -450,7 +461,222 @@ export function InspectorDrawer({
         />
         <span>Follow-up</span>
         <input type="date" value={lead.nextFollowUp} onChange={(e) => patchLead({ nextFollowUp: e.target.value })} />
+        <span>Date of installation</span>
+        <input
+          type="date"
+          value={lead.installationDate || ''}
+          onChange={(e) => patchLead({ installationDate: e.target.value }, 'Installation date updated')}
+        />
+        <span>Allot SSL</span>
+        <label className="row" style={{ gap: 8, cursor: 'pointer', padding: '4px 0' }}>
+          <input
+            type="checkbox"
+            checked={!!lead.sslAllotted}
+            style={{ width: 'auto' }}
+            onChange={(e) => patchLead({ sslAllotted: e.target.checked }, e.target.checked ? 'SSL allotted' : 'SSL removed')}
+          />
+          <span className="sm" style={{ fontWeight: 500, color: lead.sslAllotted ? '#34c759' : 'var(--muted)' }}>
+            {lead.sslAllotted ? 'SSL Allotted' : 'Not allotted'}
+          </span>
+        </label>
+        {lead.sslAllotted && (
+          <>
+            <span>SSL Domain</span>
+            <input
+              defaultValue={lead.sslDomain || ''}
+              placeholder="e.g. client.zarstech.com"
+              key={lead.id + '-ssldom'}
+              onBlur={(e) => e.target.value !== (lead.sslDomain || '') && patchLead({ sslDomain: e.target.value })}
+            />
+            <span>SSL Expiry</span>
+            <input
+              type="date"
+              value={lead.sslExpiryDate || ''}
+              onChange={(e) => patchLead({ sslExpiryDate: e.target.value })}
+            />
+          </>
+        )}
+        <span>Trial period (From)</span>
+        <input
+          type="date"
+          value={lead.trialStartDate || ''}
+          onChange={(e) => patchLead({ trialStartDate: e.target.value })}
+        />
+        <span>Trial period (To)</span>
+        <input
+          type="date"
+          value={lead.trialEndDate || ''}
+          onChange={(e) => patchLead({ trialEndDate: e.target.value })}
+        />
+        <span>Support date</span>
+        <input
+          type="date"
+          value={lead.supportDate || ''}
+          onChange={(e) => patchLead({ supportDate: e.target.value })}
+        />
+        <span>Support time (From)</span>
+        <input
+          defaultValue={lead.supportTimeFrom || ''}
+          placeholder="e.g. 09:00 AM"
+          key={lead.id + '-stf'}
+          onBlur={(e) => e.target.value !== (lead.supportTimeFrom || '') && patchLead({ supportTimeFrom: e.target.value })}
+        />
+        <span>Support time (To)</span>
+        <input
+          defaultValue={lead.supportTimeTo || ''}
+          placeholder="e.g. 06:00 PM"
+          key={lead.id + '-stt'}
+          onBlur={(e) => e.target.value !== (lead.supportTimeTo || '') && patchLead({ supportTimeTo: e.target.value })}
+        />
+        {lead.devDueDate && (
+          <>
+            <span>Dev due date</span>
+            <span className="sm" style={{ fontWeight: 600, padding: '6px 0' }}>
+              {fmtDate(lead.devDueDate)}{lead.devAssignedToId ? ` · ${getUser(data, lead.devAssignedToId).name}` : ''}
+            </span>
+          </>
+        )}
       </div>
+
+      {/* 9. Monthly Hisab (Recurring Ledger) */}
+      {((lead.recurringValue || 0) > 0 || st.name.toLowerCase().includes('recurr') || st.name.toLowerCase().includes('support') || st.kind === 'won') && (
+        <div className="dsec">
+          {(() => {
+            const monthlyAmt = Number(lead.recurringValue) || 0;
+            const now = new Date();
+            const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const startYm = (lead.installationDate || lead.createdDate || curYm).slice(0, 7);
+            const monthsList: string[] = [];
+            const [sy, sm] = startYm.split('-').map(Number);
+            if (!Number.isNaN(sy) && !Number.isNaN(sm)) {
+              let y = sy;
+              let mo = sm;
+              let guard = 0;
+              while (`${y}-${String(mo).padStart(2, '0')}` <= curYm && guard < 12) {
+                monthsList.push(`${y}-${String(mo).padStart(2, '0')}`);
+                mo++;
+                if (mo > 12) {
+                  mo = 1;
+                  y++;
+                }
+                guard++;
+              }
+            }
+            if (monthsList.length === 0) monthsList.push(curYm);
+            const recentMonths = monthsList.slice(-6).reverse();
+            const recPays = leadPayments.filter((p) => p.paymentType === 'Recurring');
+            const totalDue = recentMonths.length * monthlyAmt;
+            const totalPaid = recPays.reduce((s, p) => s + p.amount, 0);
+            const totalBal = Math.max(0, totalDue - totalPaid);
+            const cleanPhone = (lead.phone || '').replace(/[^\d]/g, '');
+
+            const sendMonthlyDoc = async (kind: 'quotation' | 'receipt', ym: string, paidAmt: number) => {
+              const company = data.settings.companyName || 'ZarsTech';
+              const text =
+                kind === 'quotation'
+                  ? `Assalam-o-Alaikum ${lead.contactName || lead.company},\n\n*Monthly Recurring Quotation (${ym})*\nClient: ${lead.company}\nMonthly Charges: *${money(monthlyAmt, cur)}*\nPrevious Balance: ${money(totalBal, cur)}\n\nRegards,\n${company}`
+                  : `Assalam-o-Alaikum ${lead.contactName || lead.company},\n\n*Payment Received Note (${ym})*\nClient: ${lead.company}\nAmount Received: *${money(paidAmt || monthlyAmt, cur)}*\nRemaining Monthly Hisab: ${money(Math.max(0, monthlyAmt - paidAmt), cur)}\n\nThank you!\n${company}`;
+              if (cleanPhone) {
+                window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+              } else {
+                try {
+                  await navigator.clipboard.writeText(text);
+                } catch {
+                  /* ignore */
+                }
+              }
+              await api.addLeadNote(
+                lead.id,
+                kind === 'quotation'
+                  ? `Monthly quotation sent for ${ym} (${money(monthlyAmt, cur)})`
+                  : `Received note sent for ${ym} (${money(paidAmt || monthlyAmt, cur)})`
+              );
+              await onRefresh(kind === 'quotation' ? `Monthly quotation sent (${ym})` : `Received note sent (${ym})`);
+            };
+
+            return (
+              <>
+                <div className="row" style={{ marginBottom: 8 }}>
+                  <b style={{ margin: 0 }}>Monthly Hisab (Recurring Ledger)</b>
+                  <span className="sp" />
+                  <Chip
+                    text={totalBal > 0 ? `Due: ${money(totalBal, cur)}` : 'All Clear'}
+                    color={totalBal > 0 ? '#ff9f0a' : '#34c759'}
+                  />
+                </div>
+                <div className="sm muted" style={{ marginBottom: 8 }}>
+                  Monthly rate: <b>{money(monthlyAmt, cur)}</b> · Paid: <b className="up">{money(totalPaid, cur)}</b>
+                </div>
+                <div style={{ display: 'grid', gap: 6 }}>
+                  {recentMonths.map((ym) => {
+                    const paidInMonth = recPays
+                      .filter((p) => (p.billingMonth || p.date.slice(0, 7)) === ym)
+                      .reduce((s, p) => s + p.amount, 0);
+                    const bal = Math.max(0, monthlyAmt - paidInMonth);
+                    return (
+                      <div
+                        key={ym}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 10,
+                          background: 'var(--fill)',
+                          display: 'grid',
+                          gap: 6,
+                        }}
+                      >
+                        <div className="row" style={{ gap: 6 }}>
+                          <b style={{ fontSize: 13 }}>{ym}</b>
+                          <Chip
+                            text={bal === 0 && monthlyAmt > 0 ? 'Paid' : paidInMonth > 0 ? 'Partial' : 'Pending'}
+                            color={bal === 0 && monthlyAmt > 0 ? '#34c759' : paidInMonth > 0 ? '#ff9f0a' : '#8e8e93'}
+                          />
+                          <span className="sp" />
+                          <span className="sm muted">
+                            Paid <b className="up">{money(paidInMonth, cur)}</b> / {money(monthlyAmt, cur)}
+                          </span>
+                        </div>
+                        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            style={{ padding: '3px 8px', fontSize: 11.5 }}
+                            onClick={() => sendMonthlyDoc('quotation', ym, paidInMonth)}
+                          >
+                            📄 Monthly Quote
+                          </button>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            style={{ padding: '3px 8px', fontSize: 11.5 }}
+                            onClick={() => sendMonthlyDoc('receipt', ym, paidInMonth)}
+                          >
+                            ✓ Received Note
+                          </button>
+                          <button
+                            type="button"
+                            className="btn pri sm"
+                            style={{ padding: '3px 8px', fontSize: 11.5 }}
+                            onClick={() =>
+                              onRecordPayment(lead.id, {
+                                paymentType: 'Recurring',
+                                billingCycle: lead.recurringCycle || 'Monthly',
+                                billingMonth: ym,
+                                amount: bal > 0 ? bal : monthlyAmt,
+                              })
+                            }
+                          >
+                            + Pay
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      )}
 
       <div className="dsec">
         <div className="row">

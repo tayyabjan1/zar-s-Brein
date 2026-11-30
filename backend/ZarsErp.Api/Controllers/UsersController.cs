@@ -21,6 +21,7 @@ public class UsersController : ControllerBase
         string? Username,
         string? Email,
         string? Role,
+        string? Department,
         string? SystemRole,
         string? Color,
         string? Password,
@@ -32,6 +33,7 @@ public class UsersController : ControllerBase
         string? Username,
         string? Email,
         string? Role,
+        string? Department,
         string? SystemRole,
         string? Color,
         bool? IsActive,
@@ -104,6 +106,7 @@ public class UsersController : ControllerBase
             Username = uname,
             Email = email,
             Role = string.IsNullOrWhiteSpace(dto.Role) ? "Team member" : dto.Role.Trim(),
+            Department = string.IsNullOrWhiteSpace(dto.Department) ? "General" : dto.Department.Trim(),
             SystemRole = sysRole,
             Color = string.IsNullOrWhiteSpace(dto.Color) ? "#0071e3" : dto.Color.Trim(),
             PasswordHash = PasswordHasher.Hash(dto.Password),
@@ -161,6 +164,7 @@ public class UsersController : ControllerBase
         user.Username = uname;
         user.Email = email;
         user.Role = string.IsNullOrWhiteSpace(dto.Role) ? user.Role : dto.Role.Trim();
+        user.Department = string.IsNullOrWhiteSpace(dto.Department) ? user.Department : dto.Department.Trim();
         user.SystemRole = targetRole;
         user.Color = string.IsNullOrWhiteSpace(dto.Color) ? user.Color : dto.Color.Trim();
         user.IsActive = targetActive;

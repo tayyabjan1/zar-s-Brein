@@ -221,7 +221,22 @@ export function calcQuoteTotals(q: Quotation) {
   return { sub, disc, tax, total: sub - disc + tax };
 }
 
-export function calcFinance(data: WorkspaceData) {
+export function parseDepartments(settings?: { departments?: string } | null): string[] {
+  const raw = settings?.departments || 'Management,Sales,Development,Support,Design';
+  const list = raw
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return list.length > 0 ? list : ['Management', 'Sales', 'Development', 'Support', 'Design'];
+}
+
+export function calcFinance(data: WorkspaceData, fromDate?: string, toDate?: string) {
+  const inRange = (d: string) => {
+    if (!d) return !fromDate && !toDate;
+    if (fromDate && d < fromDate) return false;
+    if (toDate && d > toDate) return false;
+    return true;
+  };
   const open = data.leads.filter((l) => getStage(data, l.stageId).kind === 'open');
   const won = data.leads.filter((l) => isLeadWon(data, l));
 
@@ -252,11 +267,12 @@ export function calcFinance(data: WorkspaceData) {
 
   const pipeline = open.reduce((s, l) => s + l.value, 0);
   const booked = won.reduce((s, l) => s + l.value, 0);
-  const leadPayments = data.payments.filter((p) => !!p.leadId);
+  const leadPayments = data.payments.filter((p) => !!p.leadId && inRange(p.date));
   const oneTimeRec = leadPayments.filter((p) => (p.paymentType || 'One-time') !== 'Recurring').reduce((s, p) => s + p.amount, 0);
   const recurringRec = leadPayments.filter((p) => p.paymentType === 'Recurring').reduce((s, p) => s + p.amount, 0);
   const rec = oneTimeRec + recurringRec;
-  const exp = data.expenses.reduce((s, e) => s + e.amount, 0);
+  const filteredExpenses = data.expenses.filter((e) => inRange(e.date));
+  const exp = filteredExpenses.reduce((s, e) => s + e.amount, 0);
   const out = Math.max(
     0,
     booked - won.reduce((s, l) => s + Math.min(paidForLead(data, l.id), l.value), 0)

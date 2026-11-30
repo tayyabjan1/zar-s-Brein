@@ -107,11 +107,16 @@ public class ProjectsController : ControllerBase
 
     // --- Tasks ---
     [HttpGet("tasks")]
-    public async Task<IActionResult> GetTasks() =>
-        Ok(await _db.Tasks
+    public async Task<IActionResult> GetTasks()
+    {
+        var me = HttpContext.Items["CurrentUser"] as TeamMember;
+        var isAdmin = me == null || string.Equals(me.SystemRole, "Admin", StringComparison.OrdinalIgnoreCase);
+        var all = await _db.Tasks
             .Include(t => t.Subtasks.OrderBy(s => s.SortOrder))
             .Include(t => t.Logs.OrderByDescending(l => l.Id))
-            .ToListAsync());
+            .ToListAsync();
+        return Ok(isAdmin ? all : all.Where(t => t.AssignedToId == me!.Id).ToList());
+    }
 
     [HttpPost("tasks")]
     public async Task<IActionResult> CreateTask([FromBody] ProjectTask task)

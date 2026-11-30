@@ -6,6 +6,7 @@ export interface WorkspaceSettings {
   defaultUserId: string;
   nextQuoteNumber: number;
   nextProposalNumber: number;
+  departments?: string;
 }
 
 export type AccessLevel = 'none' | 'view' | 'full';
@@ -14,6 +15,7 @@ export interface TeamMember {
   id: string;
   name: string;
   role: string;
+  department?: string;
   color: string;
   email: string;
   username: string;
@@ -70,6 +72,8 @@ export interface ProjectTask {
   dueDate: string;
   progressPct: number;
   description: string;
+  leadId?: string;
+  clientName?: string;
   subtasks: TaskSubtask[];
   logs: TaskLog[];
 }
@@ -107,6 +111,18 @@ export interface Lead {
   createdDate: string;
   nextFollowUp: string;
   notes: string;
+  installationDate?: string;
+  sslAllotted?: boolean;
+  sslDomain?: string;
+  sslExpiryDate?: string;
+  trialStartDate?: string;
+  trialEndDate?: string;
+  supportDate?: string;
+  supportTimeFrom?: string;
+  supportTimeTo?: string;
+  devDueDate?: string;
+  devAssignedToId?: string;
+  devRequirements?: string;
   activities: LeadActivity[];
 }
 
@@ -119,6 +135,7 @@ export interface Payment {
   clientName: string;
   paymentType?: 'One-time' | 'Recurring';
   billingCycle?: string;
+  billingMonth?: string;
   attachmentName?: string;
   attachmentData?: string;
 }

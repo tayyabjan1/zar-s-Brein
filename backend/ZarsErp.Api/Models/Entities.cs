@@ -13,6 +13,7 @@ public class WorkspaceSettings
     public string DefaultUserId { get; set; } = "u1";
     public int NextQuoteNumber { get; set; } = 1044;
     public int NextProposalNumber { get; set; } = 210;
+    public string Departments { get; set; } = "Management,Sales,Development,Support,Design";
 }
 
 public class TeamMember
@@ -21,6 +22,7 @@ public class TeamMember
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Role { get; set; } = string.Empty;
+    public string Department { get; set; } = "General";
     public string Color { get; set; } = "#0071e3";
     public string Email { get; set; } = string.Empty;
     public string Username { get; set; } = string.Empty;
@@ -79,6 +81,8 @@ public class ProjectTask
     public string DueDate { get; set; } = string.Empty;
     public int ProgressPct { get; set; }
     public string Description { get; set; } = string.Empty;
+    public string LeadId { get; set; } = string.Empty;
+    public string ClientName { get; set; } = string.Empty;
     public List<TaskSubtask> Subtasks { get; set; } = new();
     public List<TaskLog> Logs { get; set; } = new();
 }
@@ -141,6 +145,18 @@ public class Lead
     public string CreatedDate { get; set; } = string.Empty;
     public string NextFollowUp { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
+    public string InstallationDate { get; set; } = string.Empty;
+    public bool SslAllotted { get; set; }
+    public string SslDomain { get; set; } = string.Empty;
+    public string SslExpiryDate { get; set; } = string.Empty;
+    public string TrialStartDate { get; set; } = string.Empty;
+    public string TrialEndDate { get; set; } = string.Empty;
+    public string SupportDate { get; set; } = string.Empty;
+    public string SupportTimeFrom { get; set; } = string.Empty;
+    public string SupportTimeTo { get; set; } = string.Empty;
+    public string DevDueDate { get; set; } = string.Empty;
+    public string DevAssignedToId { get; set; } = string.Empty;
+    public string DevRequirements { get; set; } = string.Empty;
     public List<LeadActivity> Activities { get; set; } = new();
 }
 
@@ -167,6 +183,7 @@ public class Payment
     public string ClientName { get; set; } = string.Empty;
     public string PaymentType { get; set; } = "One-time"; // One-time, Recurring
     public string BillingCycle { get; set; } = string.Empty; // Monthly, Quarterly, Yearly
+    public string BillingMonth { get; set; } = string.Empty; // e.g. "2026-11" for monthly hisab
     public string AttachmentName { get; set; } = string.Empty;
     public string AttachmentData { get; set; } = string.Empty;
 }

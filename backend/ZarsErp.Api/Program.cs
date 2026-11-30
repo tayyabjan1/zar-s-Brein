@@ -172,6 +172,7 @@ app.Use(async (ctx, next) =>
     }
 
     var isAdmin = string.Equals(user.SystemRole, "Admin", StringComparison.OrdinalIgnoreCase);
+    ctx.Items["CurrentUser"] = user;
 
     // Admin-only destructive/system endpoints
     if (!isAdmin && (

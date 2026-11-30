@@ -232,6 +232,7 @@ export const api = {
     username: string;
     email: string;
     role: string;
+    department?: string;
     systemRole: string;
     color: string;
     password: string;
@@ -245,6 +246,7 @@ export const api = {
       username: string;
       email: string;
       role: string;
+      department?: string;
       systemRole: string;
       color: string;
       isActive: boolean;

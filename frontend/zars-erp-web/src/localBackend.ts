@@ -249,6 +249,7 @@ export const localBackend = {
     username: string;
     email: string;
     role: string;
+    department?: string;
     systemRole: string;
     color: string;
     password: string;
@@ -270,6 +271,7 @@ export const localBackend = {
       username: uname,
       email,
       role: u.role.trim() || 'Team member',
+      department: u.department?.trim() || 'General',
       systemRole: sysRole,
       color: u.color || '#0071e3',
       isActive: true,
@@ -294,6 +296,7 @@ export const localBackend = {
       username: string;
       email: string;
       role: string;
+      department?: string;
       systemRole: string;
       color: string;
       isActive: boolean;
@@ -323,6 +326,7 @@ export const localBackend = {
       username: uname,
       email,
       role: u.role.trim(),
+      department: u.department?.trim() || target.department || 'General',
       systemRole: sysRole,
       color: u.color,
       isActive: u.isActive,

@@ -37,9 +37,22 @@ public static class DbSeeder
                 if (!cols.Contains("IsActive")) await ExecAsync("ALTER TABLE TeamMembers ADD COLUMN IsActive INTEGER NOT NULL DEFAULT 1;");
                 if (!cols.Contains("LastLoginAt")) await ExecAsync("ALTER TABLE TeamMembers ADD COLUMN LastLoginAt TEXT NULL;");
                 if (!cols.Contains("ModuleAccess")) await ExecAsync("ALTER TABLE TeamMembers ADD COLUMN ModuleAccess TEXT NOT NULL DEFAULT '{}';");
+                if (!cols.Contains("Department")) await ExecAsync("ALTER TABLE TeamMembers ADD COLUMN Department TEXT NOT NULL DEFAULT 'General';");
             }
 
-            // Safely add Attachment columns to Payments if missing
+            // Safely add Departments column to Settings
+            var setCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA table_info('Settings');";
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    setCols.Add(reader.GetString(1));
+            }
+            if (setCols.Count > 0 && !setCols.Contains("Departments"))
+                await ExecAsync("ALTER TABLE Settings ADD COLUMN Departments TEXT NOT NULL DEFAULT 'Management,Sales,Development,Support,Design';");
+
+            // Safely add Attachment & BillingMonth columns to Payments if missing
             var payCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             using (var cmd = conn.CreateCommand())
             {
@@ -54,9 +67,10 @@ public static class DbSeeder
                 if (!payCols.Contains("AttachmentData")) await ExecAsync("ALTER TABLE Payments ADD COLUMN AttachmentData TEXT NOT NULL DEFAULT '';");
                 if (!payCols.Contains("PaymentType")) await ExecAsync("ALTER TABLE Payments ADD COLUMN PaymentType TEXT NOT NULL DEFAULT 'One-time';");
                 if (!payCols.Contains("BillingCycle")) await ExecAsync("ALTER TABLE Payments ADD COLUMN BillingCycle TEXT NOT NULL DEFAULT '';");
+                if (!payCols.Contains("BillingMonth")) await ExecAsync("ALTER TABLE Payments ADD COLUMN BillingMonth TEXT NOT NULL DEFAULT '';");
             }
 
-            // Safely add Recurring revenue columns to Leads if missing
+            // Safely add Lead workflow columns (Recurring, CreatedBy, Install, SSL, Trial, Support, Dev)
             var leadCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             using (var cmd = conn.CreateCommand())
             {
@@ -70,6 +84,33 @@ public static class DbSeeder
                 if (!leadCols.Contains("RecurringValue")) await ExecAsync("ALTER TABLE Leads ADD COLUMN RecurringValue TEXT NOT NULL DEFAULT '0';");
                 if (!leadCols.Contains("RecurringCycle")) await ExecAsync("ALTER TABLE Leads ADD COLUMN RecurringCycle TEXT NOT NULL DEFAULT 'Monthly';");
                 if (!leadCols.Contains("CreatedById")) await ExecAsync("ALTER TABLE Leads ADD COLUMN CreatedById TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("InstallationDate")) await ExecAsync("ALTER TABLE Leads ADD COLUMN InstallationDate TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("SslAllotted")) await ExecAsync("ALTER TABLE Leads ADD COLUMN SslAllotted INTEGER NOT NULL DEFAULT 0;");
+                if (!leadCols.Contains("SslDomain")) await ExecAsync("ALTER TABLE Leads ADD COLUMN SslDomain TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("SslExpiryDate")) await ExecAsync("ALTER TABLE Leads ADD COLUMN SslExpiryDate TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("TrialStartDate")) await ExecAsync("ALTER TABLE Leads ADD COLUMN TrialStartDate TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("TrialEndDate")) await ExecAsync("ALTER TABLE Leads ADD COLUMN TrialEndDate TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("SupportDate")) await ExecAsync("ALTER TABLE Leads ADD COLUMN SupportDate TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("SupportTimeFrom")) await ExecAsync("ALTER TABLE Leads ADD COLUMN SupportTimeFrom TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("SupportTimeTo")) await ExecAsync("ALTER TABLE Leads ADD COLUMN SupportTimeTo TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("DevDueDate")) await ExecAsync("ALTER TABLE Leads ADD COLUMN DevDueDate TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("DevAssignedToId")) await ExecAsync("ALTER TABLE Leads ADD COLUMN DevAssignedToId TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("DevRequirements")) await ExecAsync("ALTER TABLE Leads ADD COLUMN DevRequirements TEXT NOT NULL DEFAULT '';");
+            }
+
+            // Safely add LeadId & ClientName to Tasks
+            var taskCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA table_info('Tasks');";
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    taskCols.Add(reader.GetString(1));
+            }
+            if (taskCols.Count > 0)
+            {
+                if (!taskCols.Contains("LeadId")) await ExecAsync("ALTER TABLE Tasks ADD COLUMN LeadId TEXT NOT NULL DEFAULT '';");
+                if (!taskCols.Contains("ClientName")) await ExecAsync("ALTER TABLE Tasks ADD COLUMN ClientName TEXT NOT NULL DEFAULT '';");
             }
 
             await ExecAsync(@"

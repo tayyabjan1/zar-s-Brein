@@ -19,17 +19,28 @@ public class WorkspaceController : ControllerBase
     [HttpGet("workspace")]
     public async Task<IActionResult> GetWorkspace()
     {
+        var me = HttpContext.Items["CurrentUser"] as TeamMember;
+        var isAdmin = me == null || string.Equals(me.SystemRole, "Admin", StringComparison.OrdinalIgnoreCase);
+
         var settings = await _db.Settings.FirstOrDefaultAsync() ?? new WorkspaceSettings();
         var team = await _db.TeamMembers.ToListAsync();
         var projects = await _db.Projects.Include(p => p.Milestones).ToListAsync();
-        var tasks = await _db.Tasks
+        var allTasks = await _db.Tasks
             .Include(t => t.Subtasks.OrderBy(s => s.SortOrder))
             .Include(t => t.Logs.OrderByDescending(l => l.Id))
             .ToListAsync();
+        // Developers / non-admins only see tasks assigned to them; Admin sees all tasks
+        var tasks = isAdmin ? allTasks : allTasks.Where(t => t.AssignedToId == me!.Id).ToList();
+
         var stages = await _db.LeadStages.OrderBy(s => s.SortOrder).ToListAsync();
-        var leads = await _db.Leads
+        var allLeads = await _db.Leads
             .Include(l => l.Activities.OrderByDescending(a => a.Id))
             .ToListAsync();
+        // Admin sees all leads; others only see leads assigned to them or created by them
+        var leads = isAdmin
+            ? allLeads
+            : allLeads.Where(l => l.OwnerId == me!.Id || l.CreatedById == me!.Id).ToList();
+
         var payments = await _db.Payments.ToListAsync();
         var expenses = await _db.Expenses.ToListAsync();
         var channels = await _db.MarketingChannels.ToListAsync();
@@ -73,10 +84,11 @@ public class WorkspaceController : ControllerBase
             _db.Settings.Add(settings);
         }
 
-        settings.CompanyName = input.CompanyName;
-        settings.CompanyAddress = input.CompanyAddress;
-        settings.CurrencySymbol = string.IsNullOrWhiteSpace(input.CurrencySymbol) ? "Rs" : input.CurrencySymbol.Trim();
+        if (!string.IsNullOrWhiteSpace(input.CompanyName)) settings.CompanyName = input.CompanyName;
+        if (input.CompanyAddress != null) settings.CompanyAddress = input.CompanyAddress;
+        settings.CurrencySymbol = string.IsNullOrWhiteSpace(input.CurrencySymbol) ? settings.CurrencySymbol : input.CurrencySymbol.Trim();
         settings.DefaultUserId = string.IsNullOrWhiteSpace(input.DefaultUserId) ? settings.DefaultUserId : input.DefaultUserId;
+        if (!string.IsNullOrWhiteSpace(input.Departments)) settings.Departments = input.Departments.Trim();
 
         await _db.SaveChangesAsync();
         return Ok(settings);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api';
-import type { Lead, LeadStage, WorkspaceData } from '../types';
+import type { Lead, LeadStage, TeamMember, WorkspaceData } from '../types';
 import {
   compactMoney,
   daysDiff,
@@ -17,14 +17,28 @@ import { Icon } from '../components/Icons';
 interface Props {
   data: WorkspaceData;
   sub: string;
+  currentUser: TeamMember;
   onOpenLead: (id: string) => void;
   onNewLead: (stageId?: string) => void;
   onNewStage: () => void;
+  onMoveLeadStage: (lead: Lead, targetStageId: string) => Promise<void>;
+  onRemindLead: (lead: Lead) => void;
   onRefresh: (msg?: string) => Promise<void>;
   onError: (msg: string) => void;
 }
 
-export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefresh, onError }: Props) {
+export function LeadsView({
+  data,
+  sub,
+  currentUser,
+  onOpenLead,
+  onNewLead,
+  onNewStage,
+  onMoveLeadStage,
+  onRemindLead,
+  onRefresh,
+  onError,
+}: Props) {
   const cur = data.settings.currencySymbol || 'Rs';
   const [stageFilter, setStageFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -36,7 +50,13 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
 
   const orderedStages = [...data.stages].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
-  const filtered = data.leads.filter(
+  // Admin sees all leads; others only see leads assigned to them or created by them
+  const isAdmin = currentUser.systemRole === 'Admin';
+  const visibleLeads = isAdmin
+    ? data.leads
+    : data.leads.filter((l) => l.ownerId === currentUser.id || l.createdById === currentUser.id);
+
+  const filtered = visibleLeads.filter(
     (l) => !search || (l.company + ' ' + l.contactName).toLowerCase().includes(search.toLowerCase())
   );
 
@@ -47,11 +67,11 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
         onClick={() => setStageFilter('all')}
       >
         <div className="sm muted">All leads</div>
-        <div className="v">{data.leads.length}</div>
-        <div className="sm muted">{compactMoney(data.leads.reduce((s, l) => s + l.value, 0), cur)}</div>
+        <div className="v">{visibleLeads.length}</div>
+        <div className="sm muted">{compactMoney(visibleLeads.reduce((s, l) => s + l.value, 0), cur)}</div>
       </div>
       {orderedStages.map((s, i) => {
-        const ls = data.leads.filter((l) => l.stageId === s.id);
+        const ls = visibleLeads.filter((l) => l.stageId === s.id);
         return (
           <div
             key={s.id}
@@ -88,11 +108,10 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
     const handleDrop = async (targetStageId: string) => {
       setOverCol(null);
       if (!dragId) return;
-      const l = data.leads.find((x) => x.id === dragId);
+      const l = visibleLeads.find((x) => x.id === dragId);
       setDragId(null);
       if (!l || l.stageId === targetStageId) return;
-      await api.updateLead(l.id, { ...l, stageId: targetStageId });
-      await onRefresh(`Moved to ${getStage(data, targetStageId).name}`);
+      await onMoveLeadStage(l, targetStageId);
     };
 
     return (
@@ -149,7 +168,10 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
                             <span className="sm muted" style={{ fontSize: 11 }}>{u.name.split(' ')[0]}</span>
                           </span>
                         </div>
-                        <b>{l.company}</b>
+                        <div className="row" style={{ gap: 6 }}>
+                          <b>{l.company}</b>
+                          {l.sslAllotted && <Chip text="SSL" color="#34c759" />}
+                        </div>
                         <div style={{ fontSize: 17, fontWeight: 650, letterSpacing: '-0.01em' }}>
                           {money(l.value, cur)}
                           <span className="sm muted" style={{ fontWeight: 500, fontSize: 11, marginLeft: 5 }}>
@@ -181,7 +203,18 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
                         <div className="meta">
                           <span>{l.contactName}</span>
                           <span className="sp" />
-                          <span className="muted" style={{ fontSize: 11 }}>by {creator.name.split(' ')[0]}</span>
+                          <button
+                            type="button"
+                            className="btn sm"
+                            style={{ padding: '2px 7px', fontSize: 11 }}
+                            title="Send reminder"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRemindLead(l);
+                            }}
+                          >
+                            🔔 Remind
+                          </button>
                           {l.nextFollowUp && (
                             <span className={`nowrap ${daysDiff(l.nextFollowUp) < 0 ? 'dn' : ''}`}>
                               ↻ {daysDiff(l.nextFollowUp) === 0 ? 'Today' : fmtDate(l.nextFollowUp)}
@@ -233,12 +266,13 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
                   <th className="sortable" onClick={() => toggleSort('createdBy')}>Created by{arrow('createdBy')}</th>
                   <th className="sortable" onClick={() => toggleSort('nextFollowUp')}>Follow-up{arrow('nextFollowUp')}</th>
                   <th className="sortable" onClick={() => toggleSort('source')}>Source{arrow('source')}</th>
+                  <th className="num">Reminder</th>
                 </tr>
               </thead>
               <tbody>
                 {sorted.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="empty">
+                    <td colSpan={10} className="empty">
                       No leads here yet.
                     </td>
                   </tr>
@@ -249,7 +283,9 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
                     const creator = getUser(data, l.createdById || l.ownerId);
                     return (
                       <tr key={l.id} className="click" onClick={() => onOpenLead(l.id)}>
-                        <td style={{ fontWeight: 600 }}>{l.company}</td>
+                        <td style={{ fontWeight: 600 }}>
+                          {l.company} {l.sslAllotted && <Chip text="SSL" color="#34c759" />}
+                        </td>
                         <td>{l.contactName}</td>
                         <td>
                           <Chip text={s.name} color={s.color} />
@@ -281,6 +317,11 @@ export function LeadsView({ data, sub, onOpenLead, onNewLead, onNewStage, onRefr
                           {l.nextFollowUp ? fmtDate(l.nextFollowUp) : '—'}
                         </td>
                         <td>{l.source}</td>
+                        <td className="num" onClick={(e) => e.stopPropagation()}>
+                          <button type="button" className="btn sm" onClick={() => onRemindLead(l)}>
+                            🔔 Remind
+                          </button>
+                        </td>
                       </tr>
                     );
                   })
