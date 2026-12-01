@@ -8,7 +8,15 @@ public class WorkspaceSettings
     [Key]
     public int Id { get; set; } = 1;
     public string CompanyName { get; set; } = "ZarsTech (Pvt) Ltd";
+    public string CompanyTagline { get; set; } = "Enterprise POS, ERP & Cloud Solutions";
     public string CompanyAddress { get; set; } = "Gulberg III, Lahore";
+    public string CompanyPhone { get; set; } = "";
+    public string CompanyEmail { get; set; } = "ceo@zarstech.com";
+    public string CompanyWebsite { get; set; } = "https://zarstech.com";
+    public string CompanyTaxId { get; set; } = "";
+    public string CompanyLogo { get; set; } = "";
+    public string BankDetails { get; set; } = "";
+    public string DefaultQuoteTerms { get; set; } = "";
     public string CurrencySymbol { get; set; } = "Rs";
     public string DefaultUserId { get; set; } = "u1";
     public int NextQuoteNumber { get; set; } = 1044;

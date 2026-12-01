@@ -49,8 +49,27 @@ public static class DbSeeder
                 while (await reader.ReadAsync())
                     setCols.Add(reader.GetString(1));
             }
-            if (setCols.Count > 0 && !setCols.Contains("Departments"))
-                await ExecAsync("ALTER TABLE Settings ADD COLUMN Departments TEXT NOT NULL DEFAULT 'Management,Sales,Development,Support,Design';");
+            if (setCols.Count > 0)
+            {
+                if (!setCols.Contains("Departments"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN Departments TEXT NOT NULL DEFAULT 'Management,Sales,Development,Support,Design';");
+                if (!setCols.Contains("CompanyTagline"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN CompanyTagline TEXT NOT NULL DEFAULT 'Enterprise POS, ERP & Cloud Solutions';");
+                if (!setCols.Contains("CompanyPhone"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN CompanyPhone TEXT NOT NULL DEFAULT '';");
+                if (!setCols.Contains("CompanyEmail"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN CompanyEmail TEXT NOT NULL DEFAULT 'ceo@zarstech.com';");
+                if (!setCols.Contains("CompanyWebsite"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN CompanyWebsite TEXT NOT NULL DEFAULT 'https://zarstech.com';");
+                if (!setCols.Contains("CompanyTaxId"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN CompanyTaxId TEXT NOT NULL DEFAULT '';");
+                if (!setCols.Contains("CompanyLogo"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN CompanyLogo TEXT NOT NULL DEFAULT '';");
+                if (!setCols.Contains("BankDetails"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN BankDetails TEXT NOT NULL DEFAULT '';");
+                if (!setCols.Contains("DefaultQuoteTerms"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN DefaultQuoteTerms TEXT NOT NULL DEFAULT '';");
+            }
 
             // Safely add Attachment & BillingMonth columns to Payments if missing
             var payCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

@@ -77,6 +77,19 @@ public class WorkspaceController : ControllerBase
     [HttpPut("workspace/settings")]
     public async Task<IActionResult> UpdateSettings([FromBody] WorkspaceSettings input)
     {
+        var curUser = HttpContext.Items["CurrentUser"] as TeamMember;
+        if (curUser == null || !string.Equals(curUser.SystemRole, "Admin", StringComparison.OrdinalIgnoreCase))
+            return StatusCode(403, new { error = "Only Admin can update Company Profile & settings." });
+
+        if (!string.IsNullOrEmpty(input.CompanyLogo))
+        {
+            if (input.CompanyLogo.Length > 3_000_000)
+                return BadRequest(new { error = "Company logo file is too large (max 2MB)." });
+            if (input.CompanyLogo.StartsWith("data:", StringComparison.OrdinalIgnoreCase) &&
+                !input.CompanyLogo.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new { error = "Company logo must be an image file." });
+        }
+
         var settings = await _db.Settings.FirstOrDefaultAsync();
         if (settings == null)
         {
@@ -84,12 +97,23 @@ public class WorkspaceController : ControllerBase
             _db.Settings.Add(settings);
         }
 
-        if (!string.IsNullOrWhiteSpace(input.CompanyName)) settings.CompanyName = input.CompanyName;
-        if (input.CompanyAddress != null) settings.CompanyAddress = input.CompanyAddress;
+        if (!string.IsNullOrWhiteSpace(input.CompanyName)) settings.CompanyName = input.CompanyName.Trim();
+        if (input.CompanyTagline != null) settings.CompanyTagline = input.CompanyTagline.Trim();
+        if (input.CompanyAddress != null) settings.CompanyAddress = input.CompanyAddress.Trim();
+        if (input.CompanyPhone != null) settings.CompanyPhone = input.CompanyPhone.Trim();
+        if (input.CompanyEmail != null) settings.CompanyEmail = input.CompanyEmail.Trim();
+        if (input.CompanyWebsite != null) settings.CompanyWebsite = input.CompanyWebsite.Trim();
+        if (input.CompanyTaxId != null) settings.CompanyTaxId = input.CompanyTaxId.Trim();
+        if (input.CompanyLogo != null) settings.CompanyLogo = input.CompanyLogo;
+        if (input.BankDetails != null) settings.BankDetails = input.BankDetails.Trim();
+        if (input.DefaultQuoteTerms != null) settings.DefaultQuoteTerms = input.DefaultQuoteTerms;
         settings.CurrencySymbol = string.IsNullOrWhiteSpace(input.CurrencySymbol) ? settings.CurrencySymbol : input.CurrencySymbol.Trim();
         settings.DefaultUserId = string.IsNullOrWhiteSpace(input.DefaultUserId) ? settings.DefaultUserId : input.DefaultUserId;
+        if (input.NextQuoteNumber > 0) settings.NextQuoteNumber = input.NextQuoteNumber;
+        if (input.NextProposalNumber > 0) settings.NextProposalNumber = input.NextProposalNumber;
         if (!string.IsNullOrWhiteSpace(input.Departments)) settings.Departments = input.Departments.Trim();
 
+        _db.ActivityLogs.Add(new ActivityLog { Date = DateTime.Today.ToString("yyyy-MM-dd"), Text = $"Company profile updated ({settings.CompanyName})" });
         await _db.SaveChangesAsync();
         return Ok(settings);
     }

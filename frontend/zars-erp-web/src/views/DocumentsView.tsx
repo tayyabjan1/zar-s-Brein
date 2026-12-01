@@ -387,10 +387,25 @@ export function QuotationsView({
               </div>
             </div>
             <span className="sp" />
-            <div style={{ textAlign: 'right' }}>
-              <img src="/zarstech-logo.png" alt="ZarsTech" className="paper-logo" />
-              <b>{data.settings.companyName}</b>
+            <div style={{ textAlign: 'right', maxWidth: 260 }}>
+              <img src={data.settings.companyLogo || '/zarstech-logo.png'} alt={data.settings.companyName} className="paper-logo" />
+              <div>
+                <b>{data.settings.companyName}</b>
+              </div>
+              {data.settings.companyTagline && <div style={{ color: '#6e6e73', fontSize: 11 }}>{data.settings.companyTagline}</div>}
               <div style={{ color: '#6e6e73' }}>{data.settings.companyAddress}</div>
+              {(data.settings.companyPhone || data.settings.companyEmail) && (
+                <div style={{ color: '#6e6e73', fontSize: 11 }}>
+                  {[data.settings.companyPhone, data.settings.companyEmail].filter(Boolean).join(' · ')}
+                </div>
+              )}
+              {(data.settings.companyWebsite || data.settings.companyTaxId) && (
+                <div style={{ color: '#6e6e73', fontSize: 11 }}>
+                  {[data.settings.companyWebsite, data.settings.companyTaxId ? `Tax ID: ${data.settings.companyTaxId}` : '']
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              )}
             </div>
           </div>
 
@@ -451,6 +466,13 @@ export function QuotationsView({
               </div>
             </div>
           </div>
+
+          {data.settings.bankDetails && (
+            <>
+              <h4>Bank &amp; Payment Details</h4>
+              <p style={{ whiteSpace: 'pre-wrap', fontSize: 11.5, lineHeight: 1.5 }}>{data.settings.bankDetails}</p>
+            </>
+          )}
 
           {draft.notes && (
             <>
@@ -674,7 +696,7 @@ export function ProposalsView({
               </div>
             </div>
             <span className="sp" />
-            <img src="/zarstech-logo.jpg" alt="ZarsTech" className="paper-logo" />
+            <img src={data.settings.companyLogo || '/zarstech-logo.png'} alt={data.settings.companyName} className="paper-logo" />
           </div>
 
           {PROPOSAL_SECTIONS.map(([k, label]) => (

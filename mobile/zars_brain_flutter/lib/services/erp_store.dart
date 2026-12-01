@@ -27,6 +27,14 @@ class ErpStore extends ChangeNotifier {
 
   String currency = 'Rs';
   String companyName = 'ZarsTech (Pvt) Ltd';
+  String companyTagline = 'Enterprise POS, ERP & Cloud Solutions';
+  String companyAddress = 'Gulberg III, Lahore';
+  String companyPhone = '';
+  String companyEmail = 'ceo@zarstech.com';
+  String companyWebsite = 'https://zarstech.com';
+  String companyTaxId = '';
+  String bankDetails = '';
+  String defaultQuoteTerms = kDefaultQuoteTerms;
   List<String> departments = List<String>.from(kDefaultDepartments);
   String apiUrl = defaultServerUrl();
   String authToken = '';
@@ -351,6 +359,15 @@ class ErpStore extends ChangeNotifier {
           final st = data['settings'] as Map;
           currency = (st['currencySymbol'] ?? 'Rs').toString();
           companyName = (st['companyName'] ?? 'ZarsTech (Pvt) Ltd').toString();
+          companyTagline = (st['companyTagline'] ?? '').toString();
+          companyAddress = (st['companyAddress'] ?? 'Gulberg III, Lahore').toString();
+          companyPhone = (st['companyPhone'] ?? '').toString();
+          companyEmail = (st['companyEmail'] ?? '').toString();
+          companyWebsite = (st['companyWebsite'] ?? '').toString();
+          companyTaxId = (st['companyTaxId'] ?? '').toString();
+          bankDetails = (st['bankDetails'] ?? '').toString();
+          final dqt = (st['defaultQuoteTerms'] ?? '').toString();
+          defaultQuoteTerms = dqt.trim().isEmpty ? kDefaultQuoteTerms : dqt;
           final rawDepts = st['departments'];
           if (rawDepts is String && rawDepts.trim().isNotEmpty) {
             final parsed = rawDepts.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
@@ -911,7 +928,7 @@ class ErpStore extends ChangeNotifier {
       items: [QuoteLineItem(description: 'Implementation & Setup', quantity: 1, rate: 0)],
       discountPct: 0,
       taxPct: 0,
-      notes: kDefaultQuoteTerms,
+      notes: defaultQuoteTerms,
     );
     quotes.add(q);
     await _saveLocal();
@@ -970,11 +987,49 @@ class ErpStore extends ChangeNotifier {
     departments = cleaned;
     await _saveLocal();
     notifyListeners();
-    await _apiReq('PUT', '/api/workspace/settings', body: {
+    await saveCompanyProfile();
+  }
+
+  Future<bool> saveCompanyProfile({
+    String? name,
+    String? tagline,
+    String? address,
+    String? phone,
+    String? email,
+    String? website,
+    String? taxId,
+    String? bank,
+    String? curr,
+    String? quoteTerms,
+  }) async {
+    if (currentUser.systemRole != 'Admin') return false;
+    if (name != null && name.trim().isNotEmpty) companyName = name.trim();
+    if (tagline != null) companyTagline = tagline.trim();
+    if (address != null) companyAddress = address.trim();
+    if (phone != null) companyPhone = phone.trim();
+    if (email != null) companyEmail = email.trim();
+    if (website != null) companyWebsite = website.trim();
+    if (taxId != null) companyTaxId = taxId.trim();
+    if (bank != null) bankDetails = bank.trim();
+    if (curr != null && curr.trim().isNotEmpty) currency = curr.trim();
+    if (quoteTerms != null) defaultQuoteTerms = quoteTerms;
+
+    await _saveLocal();
+    notifyListeners();
+    final res = await _apiReq('PUT', '/api/workspace/settings', body: {
       'companyName': companyName,
+      'companyTagline': companyTagline,
+      'companyAddress': companyAddress,
+      'companyPhone': companyPhone,
+      'companyEmail': companyEmail,
+      'companyWebsite': companyWebsite,
+      'companyTaxId': companyTaxId,
+      'bankDetails': bankDetails,
       'currencySymbol': currency,
+      'defaultQuoteTerms': defaultQuoteTerms,
       'departments': departments.join(','),
     });
+    return res != null;
   }
 
   Future<ProposalItem> createProposal({String? leadId, String? quoteId}) async {

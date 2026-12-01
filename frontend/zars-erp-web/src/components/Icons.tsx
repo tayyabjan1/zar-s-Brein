@@ -103,6 +103,12 @@ const PATHS: Record<string, React.ReactNode> = {
       <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
     </>
   ),
+  company: (
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3" />
+    </>
+  ),
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />

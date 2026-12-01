@@ -30,6 +30,7 @@ import {
   todayIso,
 } from './utils';
 import { DashboardView } from './views/DashboardView';
+import { CompanyProfileView } from './views/CompanyProfileView';
 import { ProposalsView, QuotationsView } from './views/DocumentsView';
 import { FinanceView } from './views/FinanceView';
 import { GoalsView } from './views/GoalsView';
@@ -111,10 +112,20 @@ const PAGES = [
       ['roles', 'Roles & access'],
     ] as [string, string][],
   },
+  {
+    id: 'company',
+    name: 'Company Profile',
+    subs: [] as [string, string][],
+  },
 ];
 
+function isPageAllowedForUser(user: TeamMember, pageId: string): boolean {
+  if (pageId === 'company') return user.systemRole === 'Admin';
+  return canViewModule(user, pageId);
+}
+
 function firstAllowedLanding(user: TeamMember): { page: string; sub: string } {
-  const first = PAGES.find((p) => canViewModule(user, p.id)) || PAGES[0];
+  const first = PAGES.find((p) => isPageAllowedForUser(user, p.id)) || PAGES[0];
   return { page: first.id, sub: first.subs[0]?.[0] || '' };
 }
 
@@ -280,7 +291,7 @@ export default function App() {
   useEffect(() => {
     if (!currentUser) return;
     const liveMe = data?.team.find((u) => u.id === currentUser.id) || currentUser;
-    const allowed = PAGES.filter((p) => canViewModule(liveMe, p.id));
+    const allowed = PAGES.filter((p) => isPageAllowedForUser(liveMe, p.id));
     if (allowed.length === 0) return;
     const matched = allowed.find((p) => p.id === page);
     if (!matched) {
@@ -424,13 +435,13 @@ export default function App() {
 
   const cur = data.settings.currencySymbol || 'Rs';
   const me = data.team.find((u) => u.id === currentUser.id) || currentUser;
-  const visiblePages = PAGES.filter((p) => canViewModule(me, p.id));
+  const visiblePages = PAGES.filter((p) => isPageAllowedForUser(me, p.id));
   const activePage = visiblePages.some((p) => p.id === page) ? page : visiblePages[0]?.id || 'dashboard';
   const f = calcFinance(data);
   const currentPage = PAGES.find((p) => p.id === activePage) || PAGES[0];
   const activeSub = currentPage.subs.some((s) => s[0] === sub) ? sub : currentPage.subs[0]?.[0] || '';
-  const canEditCurrent = canEditModule(me, activePage);
-  const currentAccess = getModuleAccess(me, activePage);
+  const canEditCurrent = activePage === 'company' ? me.systemRole === 'Admin' : canEditModule(me, activePage);
+  const currentAccess = activePage === 'company' ? (me.systemRole === 'Admin' ? 'full' : 'none') : getModuleAccess(me, activePage);
 
   const teamOpts: [string, string][] = data.team.map((u) => [u.id, u.name]);
   const projOpts: [string, string][] = data.projects.map((p) => [p.id, p.name]);
@@ -1054,6 +1065,7 @@ export default function App() {
     goals: `${data.goals.length} goals this quarter`,
     products: `${(data.products || []).length} software products ready to share`,
     users: `${data.team.filter((u) => u.isActive).length} active of ${data.team.length} users`,
+    company: `${data.settings.companyName} · Admin company setup & branding`,
   };
 
   const badgeCounts: Record<string, number> = {
@@ -1072,10 +1084,10 @@ export default function App() {
             <i />
           </div>
           <div className="brand">
-            <img src="/zarstech-logo.png" alt="ZarsTech" className="brand-logo" />
+            <img src={data.settings.companyLogo || '/zarstech-logo.png'} alt={data.settings.companyName || 'ZarsTech'} className="brand-logo" />
             <div>
               Zar's Brain
-              <span className="brand-sub">ZarsTech</span>
+              <span className="brand-sub">{data.settings.companyName || 'ZarsTech'}</span>
             </div>
           </div>
 
@@ -1386,6 +1398,14 @@ export default function App() {
                 onClearNewUserSignal={() => setOpenNewUserSignal(false)}
                 onRefresh={refresh}
                 onError={showToast}
+              />
+            )}
+            {activePage === 'company' && me.systemRole === 'Admin' && (
+              <CompanyProfileView
+                settings={data.settings}
+                currentUser={me}
+                onRefresh={refresh}
+                onToast={showToast}
               />
             )}
           </div>

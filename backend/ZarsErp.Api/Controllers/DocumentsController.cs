@@ -65,7 +65,7 @@ public class DocumentsController : ControllerBase
             Status = "Draft",
             DiscountPct = 0,
             TaxPct = 0,
-            Notes = DefaultQuoteTerms,
+            Notes = !string.IsNullOrWhiteSpace(settings.DefaultQuoteTerms) ? settings.DefaultQuoteTerms : DefaultQuoteTerms,
             Items = new() { new QuotationItem { Description = "", Quantity = 1, Rate = 0, SortOrder = 0 } }
         };
 

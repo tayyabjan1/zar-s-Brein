@@ -324,7 +324,16 @@ class _QuoteDetailScreenState extends State<QuoteDetailScreen> {
                             ],
                           ),
                           const Spacer(),
-                          Image.asset('assets/zarstech-logo.png', width: 42, height: 42),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Image.asset('assets/zarstech-logo.png', width: 38, height: 38),
+                              const SizedBox(height: 2),
+                              Text(store.companyName, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                              if (store.companyAddress.isNotEmpty)
+                                Text(store.companyAddress, style: TextStyle(color: c.sub, fontSize: 10.5)),
+                            ],
+                          ),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -374,6 +383,12 @@ class _QuoteDetailScreenState extends State<QuoteDetailScreen> {
                           Text(store.money(q.total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                         ],
                       ),
+                      if (store.bankDetails.trim().isNotEmpty) ...[
+                        Divider(height: 24, color: c.sep),
+                        const Text('Bank & Payment Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Text(store.bankDetails, style: TextStyle(color: c.sub, fontSize: 12, height: 1.45)),
+                      ],
                       if (q.notes.trim().isNotEmpty) ...[
                         Divider(height: 24, color: c.sep),
                         const Text('Terms & Conditions', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),

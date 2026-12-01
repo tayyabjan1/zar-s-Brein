@@ -1,7 +1,15 @@
 export interface WorkspaceSettings {
   id: number;
   companyName: string;
+  companyTagline?: string;
   companyAddress: string;
+  companyPhone?: string;
+  companyEmail?: string;
+  companyWebsite?: string;
+  companyTaxId?: string;
+  companyLogo?: string;
+  bankDetails?: string;
+  defaultQuoteTerms?: string;
   currencySymbol: string;
   defaultUserId: string;
   nextQuoteNumber: number;

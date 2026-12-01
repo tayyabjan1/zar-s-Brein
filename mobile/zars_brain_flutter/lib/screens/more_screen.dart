@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/erp_models.dart';
 import '../services/erp_store.dart';
 import '../theme/apple_theme.dart';
 import '../widgets/ios_widgets.dart';
@@ -75,6 +76,15 @@ class MoreScreen extends StatelessWidget {
                   'Users & access',
                   '${store.team.length}',
                   () => Navigator.push(context, MaterialPageRoute(builder: (_) => UsersScreen(store: store))),
+                ),
+              if (cur.systemRole == 'Admin')
+                _row(
+                  context,
+                  Icons.business_rounded,
+                  c.indigo,
+                  'Company Profile',
+                  'Admin',
+                  () => Navigator.push(context, MaterialPageRoute(builder: (_) => CompanyProfileScreen(store: store))),
                 ),
             ],
           ),
@@ -166,5 +176,171 @@ class MoreScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class CompanyProfileScreen extends StatefulWidget {
+  final ErpStore store;
+  const CompanyProfileScreen({super.key, required this.store});
+
+  @override
+  State<CompanyProfileScreen> createState() => _CompanyProfileScreenState();
+}
+
+class _CompanyProfileScreenState extends State<CompanyProfileScreen> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _tagCtrl;
+  late final TextEditingController _addrCtrl;
+  late final TextEditingController _phoneCtrl;
+  late final TextEditingController _emailCtrl;
+  late final TextEditingController _webCtrl;
+  late final TextEditingController _taxCtrl;
+  late final TextEditingController _currCtrl;
+  late final TextEditingController _bankCtrl;
+  late final TextEditingController _termsCtrl;
+  bool _saving = false;
+
+  ErpStore get store => widget.store;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: store.companyName);
+    _tagCtrl = TextEditingController(text: store.companyTagline);
+    _addrCtrl = TextEditingController(text: store.companyAddress);
+    _phoneCtrl = TextEditingController(text: store.companyPhone);
+    _emailCtrl = TextEditingController(text: store.companyEmail);
+    _webCtrl = TextEditingController(text: store.companyWebsite);
+    _taxCtrl = TextEditingController(text: store.companyTaxId);
+    _currCtrl = TextEditingController(text: store.currency);
+    _bankCtrl = TextEditingController(text: store.bankDetails);
+    _termsCtrl = TextEditingController(text: store.defaultQuoteTerms);
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _tagCtrl.dispose();
+    _addrCtrl.dispose();
+    _phoneCtrl.dispose();
+    _emailCtrl.dispose();
+    _webCtrl.dispose();
+    _taxCtrl.dispose();
+    _currCtrl.dispose();
+    _bankCtrl.dispose();
+    _termsCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppleColors.of(context);
+    if (store.currentUser.systemRole != 'Admin') {
+      return Scaffold(appBar: AppBar(title: const Text('Company Profile')), body: const Center(child: Text('Admin access only')));
+    }
+
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        title: const Text('Company Profile'),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: Text(_saving ? 'Saving...' : 'Save', style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          const SectionHeader('Identity & Currency'),
+          AppleCard(
+            child: Column(
+              children: [
+                TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Company Name *')),
+                const SizedBox(height: 10),
+                TextField(controller: _tagCtrl, decoration: const InputDecoration(labelText: 'Tagline / Subtitle')),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(child: TextField(controller: _taxCtrl, decoration: const InputDecoration(labelText: 'Tax / NTN No.'))),
+                    const SizedBox(width: 10),
+                    Expanded(child: TextField(controller: _currCtrl, decoration: const InputDecoration(labelText: 'Currency (e.g. Rs)'))),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SectionHeader('Contact & Location'),
+          AppleCard(
+            child: Column(
+              children: [
+                TextField(controller: _addrCtrl, decoration: const InputDecoration(labelText: 'Office Address')),
+                const SizedBox(height: 10),
+                TextField(controller: _phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone / WhatsApp')),
+                const SizedBox(height: 10),
+                TextField(controller: _emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Official Email')),
+                const SizedBox(height: 10),
+                TextField(controller: _webCtrl, decoration: const InputDecoration(labelText: 'Website')),
+              ],
+            ),
+          ),
+          const SectionHeader('Bank & Payment Details'),
+          AppleCard(
+            child: TextField(
+              controller: _bankCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Bank Name, Account Title & IBAN'),
+            ),
+          ),
+          SectionHeader(
+            'Default Quotation Terms & Conditions',
+            actionLabel: 'Reset default',
+            onAction: () => setState(() => _termsCtrl.text = kDefaultQuoteTerms),
+          ),
+          AppleCard(
+            child: TextField(
+              controller: _termsCtrl,
+              maxLines: 8,
+              style: const TextStyle(fontSize: 12.5, height: 1.45),
+              decoration: const InputDecoration(border: InputBorder.none, filled: false),
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _saving ? null : _save,
+            style: FilledButton.styleFrom(
+              backgroundColor: c.tint,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            child: Text(_saving ? 'Saving...' : 'Save Company Profile'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _save() async {
+    if (_nameCtrl.text.trim().isEmpty) return;
+    setState(() => _saving = true);
+    final ok = await store.saveCompanyProfile(
+      name: _nameCtrl.text,
+      tagline: _tagCtrl.text,
+      address: _addrCtrl.text,
+      phone: _phoneCtrl.text,
+      email: _emailCtrl.text,
+      website: _webCtrl.text,
+      taxId: _taxCtrl.text,
+      curr: _currCtrl.text,
+      bank: _bankCtrl.text,
+      quoteTerms: _termsCtrl.text,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? 'Company profile saved' : 'Saved locally')),
+    );
+    Navigator.pop(context);
   }
 }
