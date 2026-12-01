@@ -21,6 +21,15 @@ const PROPOSAL_SECTIONS: [keyof Proposal, string][] = [
   ['terms', 'Terms & warranty'],
 ];
 
+export const DEFAULT_QUOTE_TERMS = `1. Quotation Validity: This quotation is valid for 15 days from the date of issuance.
+2. Payment: Payment shall be made according to the agreed payment schedule. Work will commence upon receipt of the advance payment, where applicable.
+3. Scope of Work: Only the services and features mentioned in this quotation are included. Additional requirements will be charged separately.
+4. Delivery: Project timelines are subject to timely payments, client approvals and provision of required information.
+5. Software Ownership: All proprietary software, source code and intellectual property remain the property of Zarstech unless otherwise agreed in writing.
+6. Support & Maintenance: Technical support and maintenance are subject to the agreed package or service plan.
+7. Cancellation & Refunds: Payments for completed work and activated licenses are non-refundable, except where required by applicable law or agreed in writing.
+8. Acceptance: Approval of this quotation confirms acceptance of the proposed scope, pricing and terms.`;
+
 export function QuotationsView({
   data,
   sub,
@@ -291,10 +300,22 @@ export function QuotationsView({
         </div>
 
         <label>
-          Notes
+          <span className="row" style={{ marginBottom: 4 }}>
+            <span>Terms &amp; Conditions</span>
+            <span className="sp" />
+            <button
+              type="button"
+              className="link-btn"
+              style={{ fontSize: 11.5 }}
+              onClick={() => saveQuote({ ...draft, notes: DEFAULT_QUOTE_TERMS }, 'Default Terms & Conditions restored')}
+            >
+              Reset default
+            </button>
+          </span>
           <textarea
-            rows={3}
+            rows={9}
             value={draft.notes}
+            placeholder="Terms & Conditions..."
             onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
             onBlur={() => saveQuote(draft)}
           />
@@ -367,7 +388,7 @@ export function QuotationsView({
             </div>
             <span className="sp" />
             <div style={{ textAlign: 'right' }}>
-              <img src="/zarstech-logo.jpg" alt="ZarsTech" className="paper-logo" />
+              <img src="/zarstech-logo.png" alt="ZarsTech" className="paper-logo" />
               <b>{data.settings.companyName}</b>
               <div style={{ color: '#6e6e73' }}>{data.settings.companyAddress}</div>
             </div>
@@ -433,8 +454,8 @@ export function QuotationsView({
 
           {draft.notes && (
             <>
-              <h4>Notes</h4>
-              <p>{draft.notes}</p>
+              <h4>Terms &amp; Conditions</h4>
+              <p style={{ whiteSpace: 'pre-wrap', fontSize: 11.5, lineHeight: 1.55 }}>{draft.notes}</p>
             </>
           )}
         </div>

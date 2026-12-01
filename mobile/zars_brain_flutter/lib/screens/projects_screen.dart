@@ -28,7 +28,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = AppleColors.of(context);
-    final ts = store.tasks.where((t) => _projFilter == 'all' || t.projectId == _projFilter).toList();
+    final ts = store.visibleTasks.where((t) => _projFilter == 'all' || t.projectId == _projFilter).toList();
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -140,7 +140,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    if (p != null) StatusChip(p.name.split(' — ').first, pCol),
+                                    if (t.clientName.isNotEmpty)
+                                      StatusChip(t.clientName, c.purple)
+                                    else if (p != null)
+                                      StatusChip(p.name.split(' — ').first, pCol),
                                     const Spacer(),
                                     Container(
                                       width: 8,
@@ -154,6 +157,15 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                                 ),
                                 const SizedBox(height: 8),
                                 Text(t.title, style: TextStyle(color: c.ink, fontSize: 14.5, fontWeight: FontWeight.w600)),
+                                if (t.description.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    t.description.trim(),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: c.sub, fontSize: 11.5),
+                                  ),
+                                ],
                                 const SizedBox(height: 8),
                                 AppleProgressBar(pct: t.progressPct.toDouble(), color: pCol),
                                 const SizedBox(height: 8),
@@ -222,7 +234,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   List<Widget> _buildProjects(AppleColors c) {
     return [
       ...store.projects.map((p) {
-        final pt = store.tasks.where((t) => t.projectId == p.id).toList();
+        final pt = store.visibleTasks.where((t) => t.projectId == p.id).toList();
         final pc = store.projectPct(p.id);
         final col = parseHexColor(p.color);
         return Padding(
@@ -387,9 +399,30 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              if (p != null) Align(alignment: Alignment.centerLeft, child: StatusChip(p.name, pCol)),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (p != null) StatusChip(p.name, pCol),
+                  if (t.clientName.isNotEmpty) StatusChip('Client: ${t.clientName}', c.purple),
+                ],
+              ),
               const SizedBox(height: 8),
               Text(t.title, style: TextStyle(color: c.ink, fontSize: 22, fontWeight: FontWeight.w700)),
+              if (t.description.trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                AppleCard(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Requirements & Description', style: TextStyle(color: c.sub, fontSize: 12, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      Text(t.description, style: TextStyle(color: c.ink, fontSize: 13.5, height: 1.45)),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               AppleSegment(
                 items: const [('todo', 'To do'), ('doing', 'Doing'), ('review', 'Review'), ('done', 'Done')],
@@ -566,7 +599,7 @@ class ProjectDetailScreen extends StatelessWidget {
         final c = AppleColors.of(context);
         final col = parseHexColor(p.color);
         final pc = store.projectPct(p.id);
-        final pt = store.tasks.where((t) => t.projectId == p.id).toList();
+        final pt = store.visibleTasks.where((t) => t.projectId == p.id).toList();
 
         return Scaffold(
           backgroundColor: c.bg,

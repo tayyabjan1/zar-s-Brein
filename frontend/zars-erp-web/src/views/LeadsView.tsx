@@ -168,10 +168,7 @@ export function LeadsView({
                             <span className="sm muted" style={{ fontSize: 11 }}>{u.name.split(' ')[0]}</span>
                           </span>
                         </div>
-                        <div className="row" style={{ gap: 6 }}>
-                          <b>{l.company}</b>
-                          {l.sslAllotted && <Chip text="SSL" color="#34c759" />}
-                        </div>
+                        <b>{l.company}</b>
                         <div style={{ fontSize: 17, fontWeight: 650, letterSpacing: '-0.01em' }}>
                           {money(l.value, cur)}
                           <span className="sm muted" style={{ fontWeight: 500, fontSize: 11, marginLeft: 5 }}>
@@ -283,9 +280,7 @@ export function LeadsView({
                     const creator = getUser(data, l.createdById || l.ownerId);
                     return (
                       <tr key={l.id} className="click" onClick={() => onOpenLead(l.id)}>
-                        <td style={{ fontWeight: 600 }}>
-                          {l.company} {l.sslAllotted && <Chip text="SSL" color="#34c759" />}
-                        </td>
+                        <td style={{ fontWeight: 600 }}>{l.company}</td>
                         <td>{l.contactName}</td>
                         <td>
                           <Chip text={s.name} color={s.color} />

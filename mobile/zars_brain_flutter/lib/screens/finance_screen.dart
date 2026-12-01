@@ -15,12 +15,40 @@ class FinanceScreen extends StatefulWidget {
 
 class _FinanceScreenState extends State<FinanceScreen> {
   String _seg = 'overview';
+  String _fromDate = '';
+  String _toDate = '';
   ErpStore get store => widget.store;
+
+  bool _inRange(String iso) {
+    if (_fromDate.isNotEmpty && iso.compareTo(_fromDate) < 0) return false;
+    if (_toDate.isNotEmpty && iso.compareTo(_toDate) > 0) return false;
+    return true;
+  }
+
+  Future<void> _pickDate(bool isFrom) async {
+    final cur = isFrom ? _fromDate : _toDate;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.tryParse(cur) ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+    );
+    if (picked != null) {
+      final iso = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+      setState(() {
+        if (isFrom) {
+          _fromDate = iso;
+        } else {
+          _toDate = iso;
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = AppleColors.of(context);
-    final f = store.calcFinance();
+    final f = store.calcFinance(fromDate: _fromDate, toDate: _toDate);
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -49,7 +77,72 @@ class _FinanceScreenState extends State<FinanceScreen> {
               selected: _seg,
               onChanged: (v) => setState(() => _seg = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
+            AppleCard(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.date_range_rounded, size: 16, color: c.tint),
+                      const SizedBox(width: 6),
+                      Text('Date Filter', style: TextStyle(color: c.sub, fontSize: 12, fontWeight: FontWeight.w600)),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: () {
+                          final now = DateTime.now();
+                          setState(() {
+                            _fromDate = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-01';
+                            _toDate = store.todayStr();
+                          });
+                        },
+                        child: Text('This Month', style: TextStyle(color: c.tint, fontSize: 12, fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(width: 10),
+                      GestureDetector(
+                        onTap: () => setState(() {
+                          _fromDate = store.relDate(-30);
+                          _toDate = store.todayStr();
+                        }),
+                        child: Text('Last 30d', style: TextStyle(color: c.tint, fontSize: 12, fontWeight: FontWeight.w600)),
+                      ),
+                      if (_fromDate.isNotEmpty || _toDate.isNotEmpty) ...[
+                        const SizedBox(width: 10),
+                        GestureDetector(
+                          onTap: () => setState(() {
+                            _fromDate = '';
+                            _toDate = '';
+                          }),
+                          child: Text('Clear', style: TextStyle(color: c.red, fontSize: 12, fontWeight: FontWeight.w600)),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => _pickDate(true),
+                          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10)),
+                          child: Text(_fromDate.isEmpty ? 'From: Any' : 'From: $_fromDate', style: const TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => _pickDate(false),
+                          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10)),
+                          child: Text(_toDate.isEmpty ? 'To: Any' : 'To: $_toDate', style: const TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             if (_seg == 'overview') ..._buildOverview(c, f),
             if (_seg == 'income') ..._buildIncome(c, f),
             if (_seg == 'expenses') ..._buildExpenses(c, f),
@@ -69,7 +162,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         .map((m) => store.expenses.where((e) => e.date.startsWith(m.$1)).fold(0.0, (s, e) => s + e.amount))
         .toList();
     final cats = kExpenseCats.map((cat) {
-      final v = store.expenses.where((e) => e.category == cat).fold(0.0, (s, e) => s + e.amount);
+      final v = store.expenses.where((e) => e.category == cat && _inRange(e.date)).fold(0.0, (s, e) => s + e.amount);
       return (cat, v, parseHexColor(kExpenseColors[cat] ?? '#8e8e93'));
     }).toList();
 
@@ -200,7 +293,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
   List<Widget> _buildIncome(AppleColors c, FinanceSummary f) {
     final receivables = f.wonLeads.where((l) => store.paidForLead(l.id) < l.value).toList();
-    final leadPays = store.payments.where((p) => p.leadId.isNotEmpty).toList()
+    final leadPays = store.payments.where((p) => p.leadId.isNotEmpty && _inRange(p.date)).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
 
     return [
@@ -259,7 +352,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   }
 
   List<Widget> _buildExpenses(AppleColors c, FinanceSummary f) {
-    final exps = [...store.expenses]..sort((a, b) => b.date.compareTo(a.date));
+    final exps = store.expenses.where((e) => _inRange(e.date)).toList()..sort((a, b) => b.date.compareTo(a.date));
     return [
       SectionHeader('All expenses', actionLabel: 'Add', onAction: () => _showExpenseSheet()),
       GroupedBox(

@@ -124,13 +124,13 @@ class _QuoteDetailScreenState extends State<QuoteDetailScreen> {
               if (_seg == 'edit') ...[
                 GroupedBox(
                   children: [
-                    if (store.leads.isNotEmpty)
+                    if (store.visibleLeads.isNotEmpty)
                       ListTile(
                         title: const Text('Client'),
                         trailing: DropdownButton<String>(
-                          value: store.leads.any((l) => l.id == q.leadId) ? q.leadId : store.leads.first.id,
+                          value: store.visibleLeads.any((l) => l.id == q.leadId) ? q.leadId : store.visibleLeads.first.id,
                           underline: const SizedBox.shrink(),
-                          items: store.leads.map((l) => DropdownMenuItem(value: l.id, child: Text(l.company))).toList(),
+                          items: store.visibleLeads.map((l) => DropdownMenuItem(value: l.id, child: Text(l.company))).toList(),
                           onChanged: (v) {
                             if (v != null) {
                               q.leadId = v;
@@ -150,8 +150,45 @@ class _QuoteDetailScreenState extends State<QuoteDetailScreen> {
                         },
                       ),
                     ),
-                    ListTile(title: const Text('Date'), trailing: Text(q.date, style: TextStyle(color: c.sub))),
-                    ListTile(title: const Text('Valid until'), trailing: Text(q.validUntil, style: TextStyle(color: c.sub))),
+                    ListTile(
+                      title: const Text('Date'),
+                      trailing: Text(q.date, style: TextStyle(color: c.sub)),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime.tryParse(q.date) ?? DateTime.now(),
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2035),
+                        );
+                        if (picked != null) {
+                          q.date = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                          store.saveQuote(q);
+                        }
+                      },
+                    ),
+                    ListTile(
+                      title: const Text('Valid until'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(q.validUntil, style: TextStyle(color: c.tint, fontWeight: FontWeight.w500)),
+                          const SizedBox(width: 4),
+                          Icon(Icons.calendar_today_rounded, size: 15, color: c.tint),
+                        ],
+                      ),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: DateTime.tryParse(q.validUntil) ?? DateTime.now().add(const Duration(days: 15)),
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2035),
+                        );
+                        if (picked != null) {
+                          q.validUntil = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                          store.saveQuote(q);
+                        }
+                      },
+                    ),
                   ],
                 ),
                 SectionHeader('Line items', actionLabel: 'Add line', onAction: () {
@@ -215,6 +252,63 @@ class _QuoteDetailScreenState extends State<QuoteDetailScreen> {
                     ),
                   );
                 }),
+                AppleCard(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          initialValue: '${q.discountPct.round()}',
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Discount %'),
+                          onChanged: (v) {
+                            q.discountPct = (double.tryParse(v) ?? 0).clamp(0, 100);
+                            store.saveQuote(q);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          initialValue: '${q.taxPct.round()}',
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Tax %'),
+                          onChanged: (v) {
+                            q.taxPct = (double.tryParse(v) ?? 0).clamp(0, 100);
+                            store.saveQuote(q);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SectionHeader(
+                  'Terms & Conditions',
+                  actionLabel: 'Reset default',
+                  onAction: () {
+                    q.notes = kDefaultQuoteTerms;
+                    store.saveQuote(q);
+                    setState(() {});
+                  },
+                ),
+                AppleCard(
+                  padding: const EdgeInsets.all(12),
+                  child: TextFormField(
+                    key: ValueKey('terms_${q.id}_${q.notes == kDefaultQuoteTerms ? 'def' : 'custom'}'),
+                    initialValue: q.notes,
+                    maxLines: 9,
+                    style: const TextStyle(fontSize: 13, height: 1.45),
+                    decoration: const InputDecoration(
+                      hintText: 'Terms & Conditions...',
+                      border: InputBorder.none,
+                      filled: false,
+                    ),
+                    onChanged: (v) {
+                      q.notes = v;
+                      store.saveQuote(q);
+                    },
+                  ),
+                ),
               ] else ...[
                 AppleCard(
                   child: Column(
@@ -234,7 +328,12 @@ class _QuoteDetailScreenState extends State<QuoteDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      Text('Prepared for: ${lead?.company ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Row(
+                        children: [
+                          Expanded(child: Text('Prepared for: ${lead?.company ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                          Text('Valid: ${store.fmtDate(q.validUntil)}', style: TextStyle(color: c.sub, fontSize: 12)),
+                        ],
+                      ),
                       Divider(height: 22, color: c.sep),
                       ...q.items.map((it) => Padding(
                             padding: const EdgeInsets.only(bottom: 6),
@@ -246,6 +345,28 @@ class _QuoteDetailScreenState extends State<QuoteDetailScreen> {
                             ),
                           )),
                       Divider(height: 22, color: c.sep),
+                      if (q.discountPct > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(
+                            children: [
+                              Text('Discount ${q.discountPct.round()}%', style: TextStyle(color: c.sub, fontSize: 13)),
+                              const Spacer(),
+                              Text('− ${store.money(q.discountAmount)}', style: TextStyle(color: c.sub, fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                      if (q.taxPct > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(
+                            children: [
+                              Text('Tax ${q.taxPct.round()}%', style: TextStyle(color: c.sub, fontSize: 13)),
+                              const Spacer(),
+                              Text(store.money(q.taxAmount), style: TextStyle(color: c.sub, fontSize: 13)),
+                            ],
+                          ),
+                        ),
                       Row(
                         children: [
                           const Text('Total', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
@@ -253,6 +374,12 @@ class _QuoteDetailScreenState extends State<QuoteDetailScreen> {
                           Text(store.money(q.total), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                         ],
                       ),
+                      if (q.notes.trim().isNotEmpty) ...[
+                        Divider(height: 24, color: c.sep),
+                        const Text('Terms & Conditions', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 6),
+                        Text(q.notes, style: TextStyle(color: c.sub, fontSize: 12, height: 1.5)),
+                      ],
                     ],
                   ),
                 ),

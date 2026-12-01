@@ -24,7 +24,9 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppleColors.of(context);
     final f = store.calcFinance();
-    final openTasks = store.tasks.where((t) => t.status != 'done').toList();
+    final vTasks = store.visibleTasks;
+    final vLeads = store.visibleLeads;
+    final openTasks = vTasks.where((t) => t.status != 'done').toList();
     final overdueCount = openTasks.where((t) => store.daysDiff(t.dueDate) < 0).length;
     final soon = openTasks.where((t) => store.daysDiff(t.dueDate) <= 7).toList()
       ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
@@ -67,7 +69,7 @@ class HomeScreen extends StatelessWidget {
       tiles.add(KpiTile(
         label: 'Open leads',
         value: '${f.openLeads.length}',
-        detail: sFin ? '${store.compactMoney(f.pipeline)} pipeline' : '${store.leads.length} total leads',
+        detail: sFin ? '${store.compactMoney(f.pipeline)} pipeline' : '${vLeads.length} total leads',
         dotColor: c.orange,
         onTap: () => onGoTab('leads'),
       ));
@@ -277,10 +279,10 @@ class HomeScreen extends StatelessWidget {
                             ))
                         .toList(),
               ),
-              if (sLead && store.leads.isNotEmpty) ...[
+              if (sLead && vLeads.isNotEmpty) ...[
                 const SectionHeader('Latest leads'),
                 GroupedBox(
-                  children: store.leads.reversed.take(3).map((l) {
+                  children: vLeads.reversed.take(3).map((l) {
                     final st = store.stageById(l.stageId);
                     return ListTile(
                       title: Text(l.company, style: TextStyle(color: c.ink, fontWeight: FontWeight.w600)),

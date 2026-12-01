@@ -39,14 +39,37 @@ class UsersScreen extends StatelessWidget {
                   Expanded(child: KpiTile(label: 'Active', value: '$activeCount', detail: '$adminCount admins', dotColor: c.green)),
                 ],
               ),
-              const SizedBox(height: 14),
+              SectionHeader(
+                'Departments',
+                actionLabel: store.canEdit('users') ? 'Add' : null,
+                onAction: store.canEdit('users') ? () => _showAddDeptDialog(context) : null,
+              ),
+              AppleCard(
+                padding: const EdgeInsets.all(12),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: store.departments.map((d) {
+                    return InputChip(
+                      label: Text(d, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500)),
+                      onDeleted: store.canEdit('users') && store.departments.length > 1
+                          ? () {
+                              final next = store.departments.where((x) => x != d).toList();
+                              store.saveDepartments(next);
+                            }
+                          : null,
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SectionHeader('Team members'),
               GroupedBox(
                 children: store.team.map((u) {
                   final roleCol = u.systemRole == 'Admin' ? c.pink : u.systemRole == 'Manager' ? c.tint : c.green;
                   return ListTile(
                     leading: AvatarBadge(name: u.name, hexColor: u.color, size: 34),
                     title: Text('${u.name}${u.id == store.currentUserId ? ' (You)' : ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text('@${u.username} · ${u.role}', style: TextStyle(color: c.sub, fontSize: 12)),
+                    subtitle: Text('@${u.username} · ${u.role} · ${u.department}', style: TextStyle(color: c.sub, fontSize: 12)),
                     trailing: StatusChip(u.isActive ? u.systemRole : 'Disabled', u.isActive ? roleCol : c.sub),
                     onTap: store.canEdit('users') ? () => _showUserSheet(context, existing: u) : null,
                   );
@@ -59,6 +82,34 @@ class UsersScreen extends StatelessWidget {
     );
   }
 
+  void _showAddDeptDialog(BuildContext context) {
+    final ctrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New department'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Department name (e.g. Development)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              final d = ctrl.text.trim();
+              if (d.isNotEmpty) {
+                store.saveDepartments([...store.departments, d]);
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showUserSheet(BuildContext context, {TeamMember? existing}) {
     final isNew = existing == null;
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
@@ -66,6 +117,8 @@ class UsersScreen extends StatelessWidget {
     final emailCtrl = TextEditingController(text: existing?.email ?? '');
     final roleCtrl = TextEditingController(text: existing?.role ?? 'Team member');
     final passCtrl = TextEditingController();
+    final deptOpts = <String>{'General', ...store.departments, if (existing != null && existing.department.isNotEmpty) existing.department}.toList();
+    String dept = existing?.department ?? (deptOpts.contains('Development') ? 'Development' : deptOpts.first);
     String sysRole = existing?.systemRole ?? 'Member';
     bool active = existing?.isActive ?? true;
     Map<String, String> acc = sysRole == 'Admin'
@@ -94,6 +147,13 @@ class UsersScreen extends StatelessWidget {
                   TextField(controller: emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
                   const SizedBox(height: 10),
                   TextField(controller: roleCtrl, decoration: const InputDecoration(labelText: 'Job title')),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: deptOpts.contains(dept) ? dept : deptOpts.first,
+                    decoration: const InputDecoration(labelText: 'Department'),
+                    items: deptOpts.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+                    onChanged: (v) => setS(() => dept = v ?? deptOpts.first),
+                  ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     initialValue: sysRole,
@@ -158,6 +218,7 @@ class UsersScreen extends StatelessWidget {
                       target.username = userCtrl.text.trim().toLowerCase();
                       target.email = emailCtrl.text.trim().toLowerCase();
                       target.role = roleCtrl.text.trim().isEmpty ? 'Team member' : roleCtrl.text.trim();
+                      target.department = dept;
                       target.systemRole = sysRole;
                       target.isActive = active;
                       target.moduleAccess = isAdm ? defaultModuleAccess('Admin') : {...acc};

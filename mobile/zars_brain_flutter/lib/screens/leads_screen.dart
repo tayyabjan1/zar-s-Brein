@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/erp_models.dart';
 import '../services/erp_store.dart';
@@ -26,7 +28,8 @@ class _LeadsScreenState extends State<LeadsScreen> {
   @override
   Widget build(BuildContext context) {
     final c = AppleColors.of(context);
-    final all = store.leads.where((l) {
+    final vLeads = store.visibleLeads;
+    final all = vLeads.where((l) {
       if (_search.trim().isEmpty) return true;
       final q = _search.toLowerCase();
       return l.company.toLowerCase().contains(q) || l.contactName.toLowerCase().contains(q);
@@ -66,9 +69,10 @@ class _LeadsScreenState extends State<LeadsScreen> {
   }
 
   Widget _buildStageStrip(AppleColors c) {
+    final vLeads = store.visibleLeads;
     final items = <(String id, String name, Color color, List<LeadItem> ls)>[
-      ('all', 'All leads', const Color(0xFF8E8E93), store.leads),
-      ...store.stages.map((s) => (s.id, s.name, parseHexColor(s.color), store.leads.where((l) => l.stageId == s.id).toList())),
+      ('all', 'All leads', const Color(0xFF8E8E93), vLeads),
+      ...store.stages.map((s) => (s.id, s.name, parseHexColor(s.color), vLeads.where((l) => l.stageId == s.id).toList())),
     ];
     return SizedBox(
       height: 82,
@@ -237,6 +241,25 @@ class _LeadsScreenState extends State<LeadsScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              GestureDetector(
+                onTap: () => showLeadReminderSheet(context, store, l),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  margin: const EdgeInsets.only(right: 6),
+                  decoration: BoxDecoration(
+                    color: c.tint.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.notifications_active_outlined, size: 12, color: c.tint),
+                      const SizedBox(width: 3),
+                      Text('Remind', style: TextStyle(color: c.tint, fontSize: 10.5, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              ),
               if (l.nextFollowUp.isNotEmpty)
                 Text(
                   '↻ ${store.fmtDate(l.nextFollowUp)}',
@@ -282,21 +305,31 @@ class _LeadsScreenState extends State<LeadsScreen> {
                         ],
                       ),
                     ),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(store.compactMoney(l.value), style: TextStyle(color: c.ink, fontWeight: FontWeight.w600, fontSize: 14)),
-                        if (l.recurringValue > 0)
-                          Text(
-                            '+${store.compactMoney(l.recurringValue)}/${l.recurringCycle.substring(0, 2).toLowerCase()}',
-                            style: TextStyle(
-                              color: isLost ? c.sub : c.purple,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              decoration: isLost ? TextDecoration.lineThrough : null,
-                            ),
-                          ),
+                        IconButton(
+                          icon: Icon(Icons.notifications_active_outlined, size: 19, color: c.tint),
+                          tooltip: 'Send reminder',
+                          onPressed: () => showLeadReminderSheet(context, store, l),
+                        ),
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(store.compactMoney(l.value), style: TextStyle(color: c.ink, fontWeight: FontWeight.w600, fontSize: 14)),
+                            if (l.recurringValue > 0)
+                              Text(
+                                '+${store.compactMoney(l.recurringValue)}/${l.recurringCycle.substring(0, 2).toLowerCase()}',
+                                style: TextStyle(
+                                  color: isLost ? c.sub : c.purple,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  decoration: isLost ? TextDecoration.lineThrough : null,
+                                ),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LeadDetailScreen(store: store, leadId: l.id))),
@@ -376,10 +409,8 @@ class _LeadsScreenState extends State<LeadsScreen> {
                   leading: Container(width: 10, height: 10, decoration: BoxDecoration(color: parseHexColor(s.color), shape: BoxShape.circle)),
                   title: Text(s.name),
                   onTap: () {
-                    final old = l.stageId;
-                    l.stageId = s.id;
-                    store.updateLead(l, oldStageId: old);
                     Navigator.pop(context);
+                    handleLeadStageShift(context, store, l, s.id);
                   },
                 )),
           ],
@@ -596,7 +627,7 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                 children: [
                   _qaBtn(c, Icons.phone_rounded, 'Call', () => _launch('tel:${l.phone.replaceAll(' ', '')}')),
                   const SizedBox(width: 8),
-                  _qaBtn(c, Icons.sms_rounded, 'Message', () => _launch('sms:${l.phone.replaceAll(' ', '')}')),
+                  _qaBtn(c, Icons.notifications_active_outlined, 'Remind', () => showLeadReminderSheet(context, store, l)),
                   const SizedBox(width: 8),
                   _qaBtn(c, Icons.mail_outline_rounded, 'Email', () => _launch('mailto:${l.email}')),
                   const SizedBox(width: 8),
@@ -625,11 +656,7 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                       selectedColor: col,
                       backgroundColor: c.cell,
                       side: BorderSide.none,
-                      onSelected: (_) {
-                        final old = l.stageId;
-                        l.stageId = s.id;
-                        store.updateLead(l, oldStageId: old);
-                      },
+                      onSelected: (_) => handleLeadStageShift(context, store, l, s.id),
                     );
                   },
                 ),
@@ -663,12 +690,52 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                       ],
                     ),
                   ),
+                  ListTile(
+                    title: const Text('Installation date'),
+                    trailing: Text(l.installationDate.isEmpty ? 'Set date' : store.fmtDateYear(l.installationDate), style: TextStyle(color: l.installationDate.isEmpty ? c.tint : c.sub)),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.tryParse(l.installationDate) ?? DateTime.now(),
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2035),
+                      );
+                      if (picked != null) {
+                        l.installationDate = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                        store.updateLead(l);
+                      }
+                    },
+                  ),
+                  ListTile(
+                    title: const Text('Support schedule'),
+                    trailing: Text(
+                      l.supportTimeFrom.isNotEmpty || l.supportTimeTo.isNotEmpty
+                          ? '${l.supportDate.isNotEmpty ? '${store.fmtDate(l.supportDate)} · ' : ''}${l.supportTimeFrom} – ${l.supportTimeTo}'
+                          : 'Set time',
+                      style: TextStyle(color: (l.supportTimeFrom.isEmpty && l.supportTimeTo.isEmpty) ? c.tint : c.sub, fontSize: 12.5),
+                    ),
+                    onTap: () => showSupportScheduleSheet(context, store, l),
+                  ),
+                  if (l.trialStartDate.isNotEmpty || l.trialEndDate.isNotEmpty)
+                    ListTile(
+                      title: const Text('Trial period'),
+                      trailing: Text('${l.trialStartDate} → ${l.trialEndDate}', style: TextStyle(color: c.sub, fontSize: 12.5)),
+                    ),
+                  if (l.devDueDate.isNotEmpty)
+                    ListTile(
+                      title: const Text('Development due'),
+                      trailing: Text('${store.fmtDateYear(l.devDueDate)}${l.devAssignedToId.isNotEmpty ? ' · ${store.userById(l.devAssignedToId).name.split(' ').first}' : ''}', style: TextStyle(color: c.sub, fontSize: 12.5)),
+                    ),
                   ListTile(title: const Text('Source'), trailing: Text(l.source, style: TextStyle(color: c.sub))),
                   ListTile(title: const Text('Phone'), trailing: Text(l.phone.isEmpty ? '—' : l.phone, style: TextStyle(color: c.sub))),
                   ListTile(title: const Text('Email'), trailing: Text(l.email.isEmpty ? '—' : l.email, style: TextStyle(color: c.sub))),
                   ListTile(title: const Text('Follow-up'), trailing: Text(l.nextFollowUp.isEmpty ? '—' : store.fmtDate(l.nextFollowUp), style: TextStyle(color: c.sub))),
                 ],
               ),
+              if (l.recurringValue > 0 || st.name.toLowerCase().contains('recurring')) ...[
+                const SectionHeader('Monthly Hisab (Recurring Ledger)'),
+                _buildMonthlyHisab(context, c, l),
+              ],
               SectionHeader('Payments', actionLabel: 'Record', onAction: () => showRecordPaymentSheet(context, store, leadId: l.id)),
               AppleCard(
                 child: Column(
@@ -690,7 +757,9 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                 GroupedBox(
                   children: leadPays.map((p) {
                     final isRec = p.paymentType == 'Recurring';
-                    final lbl = isRec ? 'Recurring${p.billingCycle.isNotEmpty ? ' · ${p.billingCycle}' : ''}' : 'One-time';
+                    final lbl = isRec
+                        ? 'Recurring${p.billingMonth.isNotEmpty ? ' · ${p.billingMonth}' : (p.billingCycle.isNotEmpty ? ' · ${p.billingCycle}' : '')}'
+                        : 'One-time';
                     return Padding(
                       padding: const EdgeInsets.all(14),
                       child: Column(
@@ -800,6 +869,96 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
     );
   }
 
+  Widget _buildMonthlyHisab(BuildContext context, AppleColors c, LeadItem l) {
+    final now = DateTime.now();
+    final months = [
+      for (int i = 0; i < 4; i++) DateTime(now.year, now.month - i, 1),
+    ];
+    final charge = l.recurringValue;
+
+    return GroupedBox(
+      children: months.map((dt) {
+        final ym = DateFormat('yyyy-MM').format(dt);
+        final label = DateFormat('MMM yyyy').format(dt);
+        final paidMo = store.payments
+            .where((p) => p.leadId == l.id && p.paymentType == 'Recurring' && (p.billingMonth.isNotEmpty ? p.billingMonth == ym : p.date.startsWith(ym)))
+            .fold(0.0, (s, p) => s + p.amount);
+        final due = (charge - paidMo).clamp(0.0, double.infinity);
+        final settled = charge > 0 && due <= 0;
+
+        return Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                  const SizedBox(width: 8),
+                  StatusChip(settled ? 'Paid' : 'Due ${store.money(due)}', settled ? c.green : c.orange),
+                  const Spacer(),
+                  Text('${store.money(paidMo)} / ${store.money(charge)}', style: TextStyle(color: c.sub, fontSize: 12)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 6)),
+                      onPressed: () => _sendHisabDoc(context, l, ym, isReceipt: false, amount: charge),
+                      child: const Text('📄 Quote', style: TextStyle(fontSize: 12)),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 6)),
+                      onPressed: () => _sendHisabDoc(context, l, ym, isReceipt: true, amount: paidMo > 0 ? paidMo : charge),
+                      child: const Text('✓ Receipt', style: TextStyle(fontSize: 12)),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: c.purple, padding: const EdgeInsets.symmetric(vertical: 6)),
+                      onPressed: () => showRecordPaymentSheet(
+                        context,
+                        store,
+                        leadId: l.id,
+                        presetType: 'Recurring',
+                        presetCycle: l.recurringCycle,
+                        presetMonth: ym,
+                        presetAmount: due > 0 ? due : charge,
+                      ),
+                      child: const Text('+ Pay', style: TextStyle(fontSize: 12)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Future<void> _sendHisabDoc(BuildContext context, LeadItem l, String ym, {required bool isReceipt, required double amount}) async {
+    final msg = isReceipt
+        ? 'Assalam-o-Alaikum ${l.contactName.isEmpty ? l.company : l.contactName},\n*Payment Received Note ($ym)*\nClient: ${l.company}\nAmount Received: *${store.money(amount)}*\nThank you!\n${store.companyName}'
+        : 'Assalam-o-Alaikum ${l.contactName.isEmpty ? l.company : l.contactName},\n*Monthly Quotation ($ym)*\nClient: ${l.company}\nMonthly Charges (${l.recurringCycle}): *${store.money(amount)}*\nRegards,\n${store.companyName}';
+    final cleanPhone = l.phone.replaceAll(RegExp(r'[^\d]'), '');
+    if (cleanPhone.isNotEmpty) {
+      await _launch('https://wa.me/$cleanPhone?text=${Uri.encodeComponent(msg)}');
+    } else {
+      await Clipboard.setData(ClipboardData(text: msg));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied message to clipboard')));
+      }
+    }
+    await store.addLeadNote(l, isReceipt ? 'Received note sent ($ym)' : 'Monthly quotation sent ($ym)');
+  }
+
   Widget _qaBtn(AppleColors c, IconData icon, String label, VoidCallback onTap) => Expanded(
         child: AppleCard(
           onTap: onTap,
@@ -828,6 +987,9 @@ void showNewLeadSheet(BuildContext context, ErpStore store, {String? stageId, Le
   final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
   final emailCtrl = TextEditingController(text: existing?.email ?? '');
   final nextCtrl = TextEditingController(text: existing?.nextFollowUp ?? store.relDate(2));
+  final installCtrl = TextEditingController(text: existing?.installationDate ?? '');
+  final supFromCtrl = TextEditingController(text: existing?.supportTimeFrom ?? '');
+  final supToCtrl = TextEditingController(text: existing?.supportTimeTo ?? '');
   String stId = existing?.stageId ?? stageId ?? (store.stages.isNotEmpty ? store.stages.first.id : 's1');
   String ownerId = existing?.ownerId ?? (store.currentUserId.isNotEmpty ? store.currentUserId : store.team.first.id);
   String src = existing?.source ?? 'Referral';
@@ -897,6 +1059,16 @@ void showNewLeadSheet(BuildContext context, ErpStore store, {String? stageId, Le
               ),
               const SizedBox(height: 10),
               TextField(controller: nextCtrl, decoration: const InputDecoration(labelText: 'Follow-up (YYYY-MM-DD)')),
+              const SizedBox(height: 10),
+              TextField(controller: installCtrl, decoration: const InputDecoration(labelText: 'Date of installation (YYYY-MM-DD)')),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: TextField(controller: supFromCtrl, decoration: const InputDecoration(labelText: 'Support from (e.g. 09:00 AM)'))),
+                  const SizedBox(width: 10),
+                  Expanded(child: TextField(controller: supToCtrl, decoration: const InputDecoration(labelText: 'Support to (e.g. 06:00 PM)'))),
+                ],
+              ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () {
@@ -917,6 +1089,9 @@ void showNewLeadSheet(BuildContext context, ErpStore store, {String? stageId, Le
                       email: emailCtrl.text.trim(),
                       createdDate: store.todayStr(),
                       nextFollowUp: nextCtrl.text.trim(),
+                      installationDate: installCtrl.text.trim(),
+                      supportTimeFrom: supFromCtrl.text.trim(),
+                      supportTimeTo: supToCtrl.text.trim(),
                       activities: [],
                     ));
                   } else {
@@ -933,6 +1108,9 @@ void showNewLeadSheet(BuildContext context, ErpStore store, {String? stageId, Le
                     existing.phone = phoneCtrl.text.trim();
                     existing.email = emailCtrl.text.trim();
                     existing.nextFollowUp = nextCtrl.text.trim();
+                    existing.installationDate = installCtrl.text.trim();
+                    existing.supportTimeFrom = supFromCtrl.text.trim();
+                    existing.supportTimeTo = supToCtrl.text.trim();
                     store.updateLead(existing, oldStageId: oldStage, oldOwnerId: oldOwner);
                   }
                   Navigator.pop(ctx);
@@ -947,19 +1125,30 @@ void showNewLeadSheet(BuildContext context, ErpStore store, {String? stageId, Le
   );
 }
 
-void showRecordPaymentSheet(BuildContext context, ErpStore store, {String? leadId}) {
-  if (store.leads.isEmpty) {
+void showRecordPaymentSheet(
+  BuildContext context,
+  ErpStore store, {
+  String? leadId,
+  String? presetType,
+  String? presetCycle,
+  String? presetMonth,
+  double? presetAmount,
+}) {
+  final availLeads = store.visibleLeads;
+  if (availLeads.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add a lead first — payments are for leads only')));
     return;
   }
-  String selLead = leadId ?? store.leads.first.id;
+  String selLead = (leadId != null && availLeads.any((x) => x.id == leadId)) ? leadId : availLeads.first.id;
   final l = store.leadById(selLead);
   final rem = l != null ? (l.value - store.paidForLead(l.id)).clamp(0, double.infinity) : 0.0;
-  final amtCtrl = TextEditingController(text: rem > 0 ? '${rem.round()}' : '');
+  final initAmt = presetAmount ?? rem;
+  final amtCtrl = TextEditingController(text: initAmt > 0 ? '${initAmt.round()}' : '');
   final dateCtrl = TextEditingController(text: store.todayStr());
+  final monthCtrl = TextEditingController(text: presetMonth ?? store.todayStr().substring(0, 7));
   String method = 'Bank transfer';
-  String ptype = 'One-time';
-  String cycle = 'Monthly';
+  String ptype = presetType ?? 'One-time';
+  String cycle = presetCycle ?? 'Monthly';
   String attName = '';
   String attData = '';
 
@@ -979,7 +1168,7 @@ void showRecordPaymentSheet(BuildContext context, ErpStore store, {String? leadI
               DropdownButtonFormField<String>(
                 initialValue: selLead,
                 decoration: const InputDecoration(labelText: 'Lead'),
-                items: store.leads.map((x) => DropdownMenuItem(value: x.id, child: Text(x.company))).toList(),
+                items: availLeads.map((x) => DropdownMenuItem(value: x.id, child: Text(x.company))).toList(),
                 onChanged: (v) => setS(() => selLead = v ?? selLead),
               ),
               const SizedBox(height: 10),
@@ -994,11 +1183,21 @@ void showRecordPaymentSheet(BuildContext context, ErpStore store, {String? leadI
               ),
               if (ptype == 'Recurring') ...[
                 const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: cycle,
-                  decoration: const InputDecoration(labelText: 'Billing cycle'),
-                  items: const ['Monthly', 'Quarterly', 'Yearly'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-                  onChanged: (v) => setS(() => cycle = v ?? 'Monthly'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: ['Monthly', 'Quarterly', 'Yearly'].contains(cycle) ? cycle : 'Monthly',
+                        decoration: const InputDecoration(labelText: 'Billing cycle'),
+                        items: const ['Monthly', 'Quarterly', 'Yearly'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                        onChanged: (v) => setS(() => cycle = v ?? 'Monthly'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(controller: monthCtrl, decoration: const InputDecoration(labelText: 'Billing month (YYYY-MM)')),
+                    ),
+                  ],
                 ),
               ],
               const SizedBox(height: 10),
@@ -1039,14 +1238,16 @@ void showRecordPaymentSheet(BuildContext context, ErpStore store, {String? leadI
                 onPressed: () {
                   final amt = double.tryParse(amtCtrl.text) ?? 0;
                   if (amt <= 0) return;
+                  final dt = dateCtrl.text.trim().isEmpty ? store.todayStr() : dateCtrl.text.trim();
                   store.addPayment(PaymentItem(
                     id: store.uid('y'),
                     leadId: selLead,
                     amount: amt,
-                    date: dateCtrl.text.trim().isEmpty ? store.todayStr() : dateCtrl.text.trim(),
+                    date: dt,
                     method: method,
                     paymentType: ptype,
                     billingCycle: ptype == 'Recurring' ? cycle : '',
+                    billingMonth: ptype == 'Recurring' ? (monthCtrl.text.trim().isEmpty ? dt.substring(0, 7) : monthCtrl.text.trim()) : '',
                     attachmentName: attName,
                     attachmentData: attData,
                   ));
@@ -1060,4 +1261,233 @@ void showRecordPaymentSheet(BuildContext context, ErpStore store, {String? leadI
       ),
     ),
   );
+}
+
+void showLeadReminderSheet(BuildContext context, ErpStore store, LeadItem l) {
+  final cleanPhone = l.phone.replaceAll(RegExp(r'[^\d]'), '');
+  final defaultMsg = 'Assalam-o-Alaikum ${l.contactName.isEmpty ? l.company : l.contactName},\n'
+      'Friendly follow-up reminder from ${store.companyName} regarding ${l.company}.'
+      '${l.nextFollowUp.isNotEmpty ? '\nScheduled follow-up: ${l.nextFollowUp}' : ''}'
+      '${l.installationDate.isNotEmpty ? '\nInstallation date: ${l.installationDate}' : ''}';
+  final msgCtrl = TextEditingController(text: defaultMsg);
+
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Send Reminder — ${l.company}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          TextField(controller: msgCtrl, maxLines: 5, decoration: const InputDecoration(labelText: 'Reminder message')),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final txt = msgCtrl.text.trim();
+                    if (txt.isEmpty) return;
+                    await Clipboard.setData(ClipboardData(text: txt));
+                    await store.addLeadNote(l, 'Reminder copied: ${txt.length > 70 ? txt.substring(0, 70) : txt}');
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Reminder copied & logged')));
+                    }
+                  },
+                  icon: const Icon(Icons.copy_rounded, size: 17),
+                  label: const Text('Copy & Log'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    final txt = msgCtrl.text.trim();
+                    if (txt.isEmpty) return;
+                    if (cleanPhone.isNotEmpty) {
+                      final u = Uri.tryParse('https://wa.me/$cleanPhone?text=${Uri.encodeComponent(txt)}');
+                      if (u != null) await launchUrl(u, mode: LaunchMode.externalApplication);
+                    } else {
+                      await Clipboard.setData(ClipboardData(text: txt));
+                    }
+                    await store.addLeadNote(l, 'Reminder sent via WhatsApp');
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  icon: const Icon(Icons.send_rounded, size: 17),
+                  label: const Text('WhatsApp'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+void showSupportScheduleSheet(BuildContext context, ErpStore store, LeadItem l, {String? targetStageId}) {
+  final dateCtrl = TextEditingController(text: l.supportDate.isEmpty ? store.todayStr() : l.supportDate);
+  final fromCtrl = TextEditingController(text: l.supportTimeFrom.isEmpty ? '09:00 AM' : l.supportTimeFrom);
+  final toCtrl = TextEditingController(text: l.supportTimeTo.isEmpty ? '06:00 PM' : l.supportTimeTo);
+
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Support Schedule — ${l.company}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          TextField(controller: dateCtrl, decoration: const InputDecoration(labelText: 'Support date (YYYY-MM-DD)')),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: TextField(controller: fromCtrl, decoration: const InputDecoration(labelText: 'Support from'))),
+              const SizedBox(width: 10),
+              Expanded(child: TextField(controller: toCtrl, decoration: const InputDecoration(labelText: 'Support to'))),
+            ],
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () async {
+              final old = l.stageId;
+              if (targetStageId != null) l.stageId = targetStageId;
+              l.supportDate = dateCtrl.text.trim();
+              l.supportTimeFrom = fromCtrl.text.trim();
+              l.supportTimeTo = toCtrl.text.trim();
+              await store.updateLead(l, oldStageId: old);
+              await store.addLeadNote(l, 'Support scheduled: ${l.supportDate} (${l.supportTimeFrom} – ${l.supportTimeTo})');
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Save support schedule'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+void handleLeadStageShift(BuildContext context, ErpStore store, LeadItem l, String targetStageId) {
+  if (l.stageId == targetStageId) return;
+  final target = store.stageById(targetStageId);
+  final nm = target.name.toLowerCase();
+
+  // 1. Shift to Development -> prompt for Due Date, Developer (from Development dept), Requirements -> auto-create Task
+  if (nm.contains('develop') || RegExp(r'\bdev\b').hasMatch(nm)) {
+    final devPool = store.team.where((u) => u.department.toLowerCase().contains('dev')).toList();
+    final devs = devPool.isNotEmpty ? devPool : store.team;
+    String selDev = (l.devAssignedToId.isNotEmpty && devs.any((u) => u.id == l.devAssignedToId)) ? l.devAssignedToId : devs.first.id;
+    final dueCtrl = TextEditingController(text: l.devDueDate.isEmpty ? store.relDate(7) : l.devDueDate);
+    final reqCtrl = TextEditingController(text: l.devRequirements.isEmpty ? l.notes : l.devRequirements);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Shift ${l.company} to ${target.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                const Text('A development task with client name & requirements will be created automatically for the assigned developer.', style: TextStyle(fontSize: 12.5, color: Colors.grey)),
+                const SizedBox(height: 12),
+                TextField(controller: dueCtrl, decoration: const InputDecoration(labelText: 'Development due date (YYYY-MM-DD) *')),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: selDev,
+                  decoration: const InputDecoration(labelText: 'Assign developer *'),
+                  items: devs.map((u) => DropdownMenuItem(value: u.id, child: Text('${u.name} (${u.department})'))).toList(),
+                  onChanged: (v) => setS(() => selDev = v ?? selDev),
+                ),
+                const SizedBox(height: 10),
+                TextField(controller: reqCtrl, maxLines: 4, decoration: const InputDecoration(labelText: 'Development requirements (Description) *')),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () async {
+                    final due = dueCtrl.text.trim().isEmpty ? store.relDate(7) : dueCtrl.text.trim();
+                    final reqs = reqCtrl.text.trim();
+                    if (reqs.isEmpty) return;
+                    await store.shiftLeadToDevelopment(
+                      lead: l,
+                      targetStageId: targetStageId,
+                      dueDate: due,
+                      devId: selDev,
+                      requirements: reqs,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text('Shift & Create Task'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
+
+  // 2. Shift to Trial -> prompt for Trial Period From - To
+  if (nm.contains('trial') || nm.contains('trail')) {
+    final fromCtrl = TextEditingController(text: l.trialStartDate.isEmpty ? store.todayStr() : l.trialStartDate);
+    final toCtrl = TextEditingController(text: l.trialEndDate.isEmpty ? store.relDate(14) : l.trialEndDate);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Shift ${l.company} to ${target.name}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: TextField(controller: fromCtrl, decoration: const InputDecoration(labelText: 'Trial from (YYYY-MM-DD)'))),
+                const SizedBox(width: 10),
+                Expanded(child: TextField(controller: toCtrl, decoration: const InputDecoration(labelText: 'Trial to (YYYY-MM-DD)'))),
+              ],
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () async {
+                final old = l.stageId;
+                l.stageId = targetStageId;
+                l.trialStartDate = fromCtrl.text.trim();
+                l.trialEndDate = toCtrl.text.trim();
+                await store.updateLead(l, oldStageId: old);
+                await store.addLeadNote(l, 'Trial period set: ${l.trialStartDate} to ${l.trialEndDate}');
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Save Trial Period'),
+            ),
+          ],
+        ),
+      ),
+    );
+    return;
+  }
+
+  // 3. Shift to Support -> prompt for Support Date + Support Time From - To
+  if (nm.contains('support')) {
+    showSupportScheduleSheet(context, store, l, targetStageId: targetStageId);
+    return;
+  }
+
+  final old = l.stageId;
+  l.stageId = targetStageId;
+  store.updateLead(l, oldStageId: old);
 }

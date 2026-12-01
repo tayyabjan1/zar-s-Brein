@@ -27,6 +27,7 @@ class ErpStore extends ChangeNotifier {
 
   String currency = 'Rs';
   String companyName = 'ZarsTech (Pvt) Ltd';
+  List<String> departments = List<String>.from(kDefaultDepartments);
   String apiUrl = defaultServerUrl();
   String authToken = '';
   String currentUserId = '';
@@ -60,6 +61,18 @@ class ErpStore extends ChangeNotifier {
 
   bool canView(String mod) => currentUser.canView(mod);
   bool canEdit(String mod) => currentUser.canEdit(mod);
+
+  List<LeadItem> get visibleLeads {
+    if (currentUser.systemRole == 'Admin') return leads;
+    return leads
+        .where((l) => l.ownerId == currentUserId || (l.createdById.isEmpty ? l.ownerId : l.createdById) == currentUserId)
+        .toList();
+  }
+
+  List<ProjectTask> get visibleTasks {
+    if (currentUser.systemRole == 'Admin') return tasks;
+    return tasks.where((t) => t.assignedToId == currentUserId).toList();
+  }
 
   int get unreadNotifs => notifications.where((n) => !n.read).length;
 
@@ -159,6 +172,9 @@ class ErpStore extends ChangeNotifier {
         for (int i = 0; i < list.length; i++) LeadStage.fromJson(Map<String, dynamic>.from(list[i]), i),
       ];
     }
+    if (j['departments'] is List && (j['departments'] as List).isNotEmpty) {
+      departments = (j['departments'] as List).map((e) => e.toString().trim()).where((s) => s.isNotEmpty).toList();
+    }
     projects = ((j['projects'] as List?) ?? []).map((e) => ProjectItem.fromJson(Map<String, dynamic>.from(e))).toList();
     tasks = ((j['tasks'] as List?) ?? []).map((e) => ProjectTask.fromJson(Map<String, dynamic>.from(e))).toList();
     leads = ((j['leads'] as List?) ?? []).map((e) => LeadItem.fromJson(Map<String, dynamic>.from(e))).toList();
@@ -176,6 +192,7 @@ class ErpStore extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final map = {
       'team': team.map((e) => e.toJson()).toList(),
+      'departments': departments,
       'stages': stages.map((e) => e.toJson()).toList(),
       'projects': projects.map((e) => e.toJson()).toList(),
       'tasks': tasks.map((e) => e.toJson()).toList(),
@@ -334,6 +351,14 @@ class ErpStore extends ChangeNotifier {
           final st = data['settings'] as Map;
           currency = (st['currencySymbol'] ?? 'Rs').toString();
           companyName = (st['companyName'] ?? 'ZarsTech (Pvt) Ltd').toString();
+          final rawDepts = st['departments'];
+          if (rawDepts is String && rawDepts.trim().isNotEmpty) {
+            final parsed = rawDepts.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+            if (parsed.isNotEmpty) departments = parsed;
+          } else if (rawDepts is List && rawDepts.isNotEmpty) {
+            final parsed = rawDepts.map((s) => s.toString().trim()).where((s) => s.isNotEmpty).toList();
+            if (parsed.isNotEmpty) departments = parsed;
+          }
         }
         _loadFromMap(data);
         await _saveLocal();
@@ -434,13 +459,22 @@ class ErpStore extends ChangeNotifier {
     return (ts.fold<int>(0, (s, t) => s + t.progressPct) / ts.length).round();
   }
 
-  FinanceSummary calcFinance() {
-    final open = leads.where((l) => stageById(l.stageId).kind == 'open').toList();
-    final won = leads.where(isLeadWon).toList();
+  FinanceSummary calcFinance({String? fromDate, String? toDate}) {
+    final fFrom = (fromDate ?? '').trim();
+    final fTo = (toDate ?? '').trim();
+    bool inRange(String iso) {
+      if (fFrom.isNotEmpty && iso.compareTo(fFrom) < 0) return false;
+      if (fTo.isNotEmpty && iso.compareTo(fTo) > 0) return false;
+      return true;
+    }
+
+    final vLeads = visibleLeads;
+    final open = vLeads.where((l) => stageById(l.stageId).kind == 'open').toList();
+    final won = vLeads.where(isLeadWon).toList();
 
     double qVal = 0, nVal = 0, dVal = 0, activeRec = 0;
     int activeRecCount = 0;
-    for (final l in leads) {
+    for (final l in vLeads) {
       final st = stageById(l.stageId);
       if (st.kind == 'lost') continue;
       if (l.recurringValue > 0) {
@@ -458,11 +492,11 @@ class ErpStore extends ChangeNotifier {
       }
     }
     final expTot = qVal + nVal + dVal;
-    final leadPays = payments.where((p) => p.leadId.isNotEmpty).toList();
+    final leadPays = payments.where((p) => p.leadId.isNotEmpty && inRange(p.date)).toList();
     final oneTimeRec = leadPays.where((p) => p.paymentType != 'Recurring').fold(0.0, (s, p) => s + p.amount);
     final recRev = leadPays.where((p) => p.paymentType == 'Recurring').fold(0.0, (s, p) => s + p.amount);
     final rec = oneTimeRec + recRev;
-    final exp = expenses.fold(0.0, (s, e) => s + e.amount);
+    final exp = expenses.where((e) => inRange(e.date)).fold(0.0, (s, e) => s + e.amount);
     final booked = won.fold(0.0, (s, l) => s + l.value);
     final wonPaid = won.fold(0.0, (s, l) {
       final p = paidForLead(l.id);
@@ -594,6 +628,61 @@ class ErpStore extends ChangeNotifier {
     await _saveLocal();
     notifyListeners();
     await _apiReq('POST', '/api/leads/${Uri.encodeComponent(l.id)}/notes', body: {'text': note.trim()});
+  }
+
+  Future<void> shiftLeadToDevelopment({
+    required LeadItem lead,
+    required String targetStageId,
+    required String dueDate,
+    required String devId,
+    required String requirements,
+  }) async {
+    final oldStage = lead.stageId;
+    lead.stageId = targetStageId;
+    lead.devDueDate = dueDate;
+    lead.devAssignedToId = devId;
+    lead.devRequirements = requirements;
+    await updateLead(lead, oldStageId: oldStage);
+
+    ProjectItem? devProj;
+    for (final p in projects) {
+      if (p.name.toLowerCase().contains('client development')) {
+        devProj = p;
+        break;
+      }
+    }
+    if (devProj == null) {
+      devProj = ProjectItem(
+        id: uid('p'),
+        name: 'Client Developments',
+        client: 'ZarsTech Clients',
+        color: '#0a84ff',
+        startDate: todayStr(),
+        dueDate: relDate(90),
+        members: [devId],
+        milestones: [],
+      );
+      await addProject(devProj);
+    }
+
+    final task = ProjectTask(
+      id: uid('t'),
+      projectId: devProj.id,
+      title: '${lead.company} — Development',
+      assignedToId: devId,
+      status: 'todo',
+      priority: 'High',
+      dueDate: dueDate,
+      progressPct: 0,
+      description: 'Client: ${lead.company} (${lead.contactName.isEmpty ? 'Contact' : lead.contactName})\nRequirements:\n$requirements',
+      leadId: lead.id,
+      clientName: lead.company,
+      subtasks: [],
+      logs: [],
+    );
+    await addTask(task);
+    final devName = userById(devId).name;
+    await addLeadNote(lead, 'Development task assigned to $devName (Due: $dueDate)');
   }
 
   Future<void> reorderStages(int oldIndex, int newIndex) async {
@@ -811,25 +900,31 @@ class ErpStore extends ChangeNotifier {
 
   // ===== CRUD: Quotations, Proposals, Goals, Products, Users =====
   Future<QuotationItem> createQuote({String? leadId}) async {
+    final targetLead = leadId ?? (visibleLeads.isNotEmpty ? visibleLeads.first.id : (leads.isNotEmpty ? leads.first.id : ''));
     final q = QuotationItem(
       id: uid('q'),
       quoteNumber: 'Q-${quoteSeq++}',
-      leadId: leadId ?? (leads.isNotEmpty ? leads.first.id : ''),
+      leadId: targetLead,
       date: todayStr(),
-      validUntil: relDate(30),
+      validUntil: relDate(15),
       status: 'Draft',
       items: [QuoteLineItem(description: 'Implementation & Setup', quantity: 1, rate: 0)],
       discountPct: 0,
       taxPct: 0,
-      notes: '',
+      notes: kDefaultQuoteTerms,
     );
     quotes.add(q);
     await _saveLocal();
     notifyListeners();
-    final res = await _apiReq('POST', '/api/quotes', body: q.toJson());
+    final res = await _apiReq('POST', '/api/quotations', body: {'leadId': targetLead});
     if (res is Map && res['id'] != null) {
       q.id = res['id'].toString();
+      if (res['number'] != null) q.quoteNumber = res['number'].toString();
+      if (res['notes'] != null && res['notes'].toString().trim().isNotEmpty) {
+        q.notes = res['notes'].toString();
+      }
       await _saveLocal();
+      notifyListeners();
     }
     return q;
   }
@@ -837,7 +932,7 @@ class ErpStore extends ChangeNotifier {
   Future<void> saveQuote(QuotationItem q) async {
     await _saveLocal();
     notifyListeners();
-    await _apiReq('PUT', '/api/quotes/${Uri.encodeComponent(q.id)}', body: q.toJson());
+    await _apiReq('PUT', '/api/quotations/${Uri.encodeComponent(q.id)}', body: q.toJson());
   }
 
   Future<void> setQuoteStatus(QuotationItem q, String status) async {
@@ -866,7 +961,20 @@ class ErpStore extends ChangeNotifier {
     quotes.removeWhere((q) => q.id == id);
     await _saveLocal();
     notifyListeners();
-    await _apiReq('DELETE', '/api/quotes/${Uri.encodeComponent(id)}');
+    await _apiReq('DELETE', '/api/quotations/${Uri.encodeComponent(id)}');
+  }
+
+  Future<void> saveDepartments(List<String> next) async {
+    final cleaned = next.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
+    if (cleaned.isEmpty) return;
+    departments = cleaned;
+    await _saveLocal();
+    notifyListeners();
+    await _apiReq('PUT', '/api/workspace/settings', body: {
+      'companyName': companyName,
+      'currencySymbol': currency,
+      'departments': departments.join(','),
+    });
   }
 
   Future<ProposalItem> createProposal({String? leadId, String? quoteId}) async {
@@ -972,6 +1080,7 @@ class ErpStore extends ChangeNotifier {
         'username': un,
         'email': em,
         'role': u.role,
+        'department': u.department,
         'systemRole': u.systemRole,
         'color': u.color,
         'password': newPassword ?? 'user123',
@@ -989,6 +1098,7 @@ class ErpStore extends ChangeNotifier {
         'username': un,
         'email': em,
         'role': u.role,
+        'department': u.department,
         'systemRole': u.systemRole,
         'color': u.color,
         'isActive': u.isActive,

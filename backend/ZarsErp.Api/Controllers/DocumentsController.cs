@@ -15,6 +15,17 @@ public class DocumentsController : ControllerBase
     private static string NewId(string prefix) => prefix + Guid.NewGuid().ToString("N")[..8];
     private static string TodayStr() => DateTime.Today.ToString("yyyy-MM-dd");
 
+    public const string DefaultQuoteTerms = """
+1. Quotation Validity: This quotation is valid for 15 days from the date of issuance.
+2. Payment: Payment shall be made according to the agreed payment schedule. Work will commence upon receipt of the advance payment, where applicable.
+3. Scope of Work: Only the services and features mentioned in this quotation are included. Additional requirements will be charged separately.
+4. Delivery: Project timelines are subject to timely payments, client approvals and provision of required information.
+5. Software Ownership: All proprietary software, source code and intellectual property remain the property of Zarstech unless otherwise agreed in writing.
+6. Support & Maintenance: Technical support and maintenance are subject to the agreed package or service plan.
+7. Cancellation & Refunds: Payments for completed work and activated licenses are non-refundable, except where required by applicable law or agreed in writing.
+8. Acceptance: Approval of this quotation confirms acceptance of the proposed scope, pricing and terms.
+""";
+
     private static decimal CalcQuoteTotal(Quotation q)
     {
         var sub = q.Items.Sum(i => i.Quantity * i.Rate);
@@ -50,11 +61,11 @@ public class DocumentsController : ControllerBase
             Number = $"Q-{settings.NextQuoteNumber++}",
             LeadId = leadId,
             Date = TodayStr(),
-            ValidUntil = DateTime.Today.AddDays(30).ToString("yyyy-MM-dd"),
+            ValidUntil = DateTime.Today.AddDays(15).ToString("yyyy-MM-dd"),
             Status = "Draft",
             DiscountPct = 0,
             TaxPct = 0,
-            Notes = "",
+            Notes = DefaultQuoteTerms,
             Items = new() { new QuotationItem { Description = "", Quantity = 1, Rate = 0, SortOrder = 0 } }
         };
 
@@ -143,11 +154,11 @@ public class DocumentsController : ControllerBase
             Number = $"Q-{settings.NextQuoteNumber++}",
             LeadId = orig.LeadId,
             Date = TodayStr(),
-            ValidUntil = DateTime.Today.AddDays(30).ToString("yyyy-MM-dd"),
+            ValidUntil = DateTime.Today.AddDays(15).ToString("yyyy-MM-dd"),
             Status = "Draft",
             DiscountPct = orig.DiscountPct,
             TaxPct = orig.TaxPct,
-            Notes = orig.Notes,
+            Notes = string.IsNullOrWhiteSpace(orig.Notes) ? DefaultQuoteTerms : orig.Notes,
             Items = orig.Items.OrderBy(i => i.SortOrder).Select((i, idx) => new QuotationItem
             {
                 Description = i.Description,

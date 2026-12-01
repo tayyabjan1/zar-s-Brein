@@ -61,6 +61,17 @@ const kGoalMetrics = {
   'manual': 'Manual entry',
 };
 
+const kDefaultDepartments = ['Management', 'Sales', 'Development', 'Support', 'Design'];
+
+const kDefaultQuoteTerms = '''1. Quotation Validity: This quotation is valid for 15 days from the date of issuance.
+2. Payment: Payment shall be made according to the agreed payment schedule. Work will commence upon receipt of the advance payment, where applicable.
+3. Scope of Work: Only the services and features mentioned in this quotation are included. Additional requirements will be charged separately.
+4. Delivery: Project timelines are subject to timely payments, client approvals and provision of required information.
+5. Software Ownership: All proprietary software, source code and intellectual property remain the property of Zarstech unless otherwise agreed in writing.
+6. Support & Maintenance: Technical support and maintenance are subject to the agreed package or service plan.
+7. Cancellation & Refunds: Payments for completed work and activated licenses are non-refundable, except where required by applicable law or agreed in writing.
+8. Acceptance: Approval of this quotation confirms acceptance of the proposed scope, pricing and terms.''';
+
 Map<String, String> defaultModuleAccess(String role) {
   if (role == 'Admin') {
     return {for (final m in kAllModules) m.key: 'full'};
@@ -95,6 +106,7 @@ class TeamMember {
   String id;
   String name;
   String role;
+  String department;
   String color;
   String username;
   String email;
@@ -107,6 +119,7 @@ class TeamMember {
     required this.id,
     required this.name,
     required this.role,
+    this.department = 'General',
     required this.color,
     required this.username,
     required this.email,
@@ -133,10 +146,12 @@ class TeamMember {
         : (rawAcc is Map && rawAcc.isNotEmpty
             ? rawAcc.map((k, v) => MapEntry(k.toString(), v.toString()))
             : defaultModuleAccess(sr));
+    final dept = (j['department'] ?? j['dept'] ?? 'General').toString().trim();
     return TeamMember(
       id: (j['id'] ?? '').toString(),
       name: (j['name'] ?? j['username'] ?? 'User').toString(),
       role: (j['role'] ?? 'Team member').toString(),
+      department: dept.isEmpty ? 'General' : dept,
       color: (j['color'] ?? j['c'] ?? '#0071e3').toString(),
       username: (j['username'] ?? '').toString().trim().toLowerCase(),
       email: (j['email'] ?? '').toString().trim().toLowerCase(),
@@ -151,6 +166,7 @@ class TeamMember {
         'id': id,
         'name': name,
         'role': role,
+        'department': department,
         'color': color,
         'username': username,
         'email': email,
@@ -278,6 +294,8 @@ class ProjectTask {
   String dueDate;
   int progressPct;
   String description;
+  String leadId;
+  String clientName;
   List<TaskSubtask> subtasks;
   List<TaskLog> logs;
 
@@ -291,6 +309,8 @@ class ProjectTask {
     required this.dueDate,
     required this.progressPct,
     required this.description,
+    this.leadId = '',
+    this.clientName = '',
     required this.subtasks,
     required this.logs,
   });
@@ -305,6 +325,8 @@ class ProjectTask {
         dueDate: (j['dueDate'] ?? j['due'] ?? '').toString(),
         progressPct: (j['progressPct'] ?? j['pct'] ?? 0) is num ? (j['progressPct'] ?? j['pct']).toInt() : 0,
         description: (j['description'] ?? j['desc'] ?? '').toString(),
+        leadId: (j['leadId'] ?? '').toString(),
+        clientName: (j['clientName'] ?? '').toString(),
         subtasks: ((j['subtasks'] ?? j['subs']) as List? ?? [])
             .map((e) => TaskSubtask.fromJson(Map<String, dynamic>.from(e)))
             .toList(),
@@ -323,6 +345,8 @@ class ProjectTask {
         'dueDate': dueDate,
         'progressPct': progressPct,
         'description': description,
+        'leadId': leadId,
+        'clientName': clientName,
         'subtasks': subtasks.map((s) => s.toJson()).toList(),
         'logs': logs.map((l) => l.toJson()).toList(),
       };
@@ -395,6 +419,15 @@ class LeadItem {
   String createdDate;
   String nextFollowUp;
   String notes;
+  String installationDate;
+  String trialStartDate;
+  String trialEndDate;
+  String supportDate;
+  String supportTimeFrom;
+  String supportTimeTo;
+  String devDueDate;
+  String devAssignedToId;
+  String devRequirements;
   List<LeadActivity> activities;
 
   LeadItem({
@@ -413,6 +446,15 @@ class LeadItem {
     required this.createdDate,
     required this.nextFollowUp,
     this.notes = '',
+    this.installationDate = '',
+    this.trialStartDate = '',
+    this.trialEndDate = '',
+    this.supportDate = '',
+    this.supportTimeFrom = '',
+    this.supportTimeTo = '',
+    this.devDueDate = '',
+    this.devAssignedToId = '',
+    this.devRequirements = '',
     required this.activities,
   });
 
@@ -436,6 +478,15 @@ class LeadItem {
       createdDate: (j['createdDate'] ?? j['created'] ?? '').toString(),
       nextFollowUp: (j['nextFollowUp'] ?? j['next'] ?? '').toString(),
       notes: (j['notes'] ?? '').toString(),
+      installationDate: (j['installationDate'] ?? j['installDate'] ?? '').toString(),
+      trialStartDate: (j['trialStartDate'] ?? j['trialFrom'] ?? '').toString(),
+      trialEndDate: (j['trialEndDate'] ?? j['trialTo'] ?? '').toString(),
+      supportDate: (j['supportDate'] ?? j['supDate'] ?? '').toString(),
+      supportTimeFrom: (j['supportTimeFrom'] ?? j['supFrom'] ?? '').toString(),
+      supportTimeTo: (j['supportTimeTo'] ?? j['supTo'] ?? '').toString(),
+      devDueDate: (j['devDueDate'] ?? j['devDue'] ?? '').toString(),
+      devAssignedToId: (j['devAssignedToId'] ?? j['devWho'] ?? '').toString(),
+      devRequirements: (j['devRequirements'] ?? j['devReq'] ?? '').toString(),
       activities: ((j['activities'] ?? j['act']) as List? ?? [])
           .map((e) => LeadActivity.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
@@ -458,6 +509,15 @@ class LeadItem {
         'createdDate': createdDate,
         'nextFollowUp': nextFollowUp,
         'notes': notes,
+        'installationDate': installationDate,
+        'trialStartDate': trialStartDate,
+        'trialEndDate': trialEndDate,
+        'supportDate': supportDate,
+        'supportTimeFrom': supportTimeFrom,
+        'supportTimeTo': supportTimeTo,
+        'devDueDate': devDueDate,
+        'devAssignedToId': devAssignedToId,
+        'devRequirements': devRequirements,
         'activities': activities.map((a) => a.toJson()).toList(),
       };
 }
@@ -470,6 +530,7 @@ class PaymentItem {
   String method;
   String paymentType; // One-time, Recurring
   String billingCycle; // '', Monthly, Quarterly, Yearly
+  String billingMonth; // e.g. '2026-12' for Monthly Hisab
   String attachmentName;
   String attachmentData;
 
@@ -481,6 +542,7 @@ class PaymentItem {
     required this.method,
     this.paymentType = 'One-time',
     this.billingCycle = '',
+    this.billingMonth = '',
     this.attachmentName = '',
     this.attachmentData = '',
   });
@@ -493,6 +555,7 @@ class PaymentItem {
         method: (j['method'] ?? 'Bank transfer').toString(),
         paymentType: (j['paymentType'] ?? j['ptype'] ?? 'One-time').toString(),
         billingCycle: (j['billingCycle'] ?? j['cycle'] ?? '').toString(),
+        billingMonth: (j['billingMonth'] ?? j['bmonth'] ?? '').toString(),
         attachmentName: (j['attachmentName'] ?? j['attName'] ?? '').toString(),
         attachmentData: (j['attachmentData'] ?? j['attData'] ?? '').toString(),
       );
@@ -506,6 +569,7 @@ class PaymentItem {
         'method': method,
         'paymentType': paymentType,
         'billingCycle': billingCycle,
+        'billingMonth': billingMonth,
         'attachmentName': attachmentName,
         'attachmentData': attachmentData,
       };
@@ -620,23 +684,27 @@ class QuotationItem {
   double get taxAmount => (subtotal - discountAmount) * taxPct / 100;
   double get total => subtotal - discountAmount + taxAmount;
 
-  factory QuotationItem.fromJson(Map<String, dynamic> j) => QuotationItem(
-        id: (j['id'] ?? '').toString(),
-        quoteNumber: (j['quoteNumber'] ?? j['no'] ?? '').toString(),
-        leadId: (j['leadId'] ?? j['lead'] ?? '').toString(),
-        date: (j['date'] ?? '').toString(),
-        validUntil: (j['validUntil'] ?? j['valid'] ?? '').toString(),
-        status: (j['status'] ?? 'Draft').toString(),
-        items: ((j['items'] as List?) ?? [])
-            .map((e) => QuoteLineItem.fromJson(Map<String, dynamic>.from(e)))
-            .toList(),
-        discountPct: _toDouble(j['discountPct'] ?? j['disc']),
-        taxPct: _toDouble(j['taxPct'] ?? j['tax']),
-        notes: (j['notes'] ?? '').toString(),
-      );
+  factory QuotationItem.fromJson(Map<String, dynamic> j) {
+    final rawNotes = (j['notes'] ?? '').toString();
+    return QuotationItem(
+      id: (j['id'] ?? '').toString(),
+      quoteNumber: (j['number'] ?? j['quoteNumber'] ?? j['no'] ?? '').toString(),
+      leadId: (j['leadId'] ?? j['lead'] ?? '').toString(),
+      date: (j['date'] ?? '').toString(),
+      validUntil: (j['validUntil'] ?? j['valid'] ?? '').toString(),
+      status: (j['status'] ?? 'Draft').toString(),
+      items: ((j['items'] as List?) ?? [])
+          .map((e) => QuoteLineItem.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      discountPct: _toDouble(j['discountPct'] ?? j['disc']),
+      taxPct: _toDouble(j['taxPct'] ?? j['tax']),
+      notes: rawNotes.trim().isEmpty ? kDefaultQuoteTerms : rawNotes,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'number': quoteNumber,
         'quoteNumber': quoteNumber,
         'leadId': leadId,
         'date': date,
@@ -678,10 +746,10 @@ class ProposalItem {
 
   factory ProposalItem.fromJson(Map<String, dynamic> j) => ProposalItem(
         id: (j['id'] ?? '').toString(),
-        proposalNumber: (j['proposalNumber'] ?? j['no'] ?? '').toString(),
+        proposalNumber: (j['number'] ?? j['proposalNumber'] ?? j['no'] ?? '').toString(),
         title: (j['title'] ?? '').toString(),
         leadId: (j['leadId'] ?? j['lead'] ?? '').toString(),
-        quoteId: (j['quoteId'] ?? j['quote'] ?? '').toString(),
+        quoteId: (j['quotationId'] ?? j['quoteId'] ?? j['quote'] ?? '').toString(),
         status: (j['status'] ?? 'Draft').toString(),
         date: (j['date'] ?? '').toString(),
         summary: (j['summary'] ?? '').toString(),
@@ -692,9 +760,11 @@ class ProposalItem {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'number': proposalNumber,
         'proposalNumber': proposalNumber,
         'title': title,
         'leadId': leadId,
+        'quotationId': quoteId.isEmpty ? null : quoteId,
         'quoteId': quoteId,
         'status': status,
         'date': date,
@@ -733,7 +803,7 @@ class GoalItem {
         name: (j['name'] ?? '').toString(),
         metric: (j['metric'] ?? 'revenue').toString(),
         target: _toDouble(j['target']),
-        manualValue: _toDouble(j['manualValue'] ?? j['manual']),
+        manualValue: _toDouble(j['manualAchieved'] ?? j['manualValue'] ?? j['manual']),
         startDate: (j['startDate'] ?? j['start'] ?? '').toString(),
         endDate: (j['endDate'] ?? j['end'] ?? '').toString(),
         ownerId: (j['ownerId'] ?? j['owner'] ?? 'u1').toString(),
@@ -745,6 +815,7 @@ class GoalItem {
         'name': name,
         'metric': metric,
         'target': target,
+        'manualAchieved': manualValue,
         'manualValue': manualValue,
         'startDate': startDate,
         'endDate': endDate,

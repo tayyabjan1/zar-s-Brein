@@ -194,6 +194,15 @@ public static class DbSeeder
         }
         if (changed) await db.SaveChangesAsync();
 
+        // Backfill default Quotation Terms & Conditions on any empty Notes
+        var emptyQuotes = await db.Quotations.Where(q => q.Notes == null || q.Notes == "").ToListAsync();
+        if (emptyQuotes.Count > 0)
+        {
+            foreach (var eq in emptyQuotes)
+                eq.Notes = ZarsErp.Api.Controllers.DocumentsController.DefaultQuoteTerms;
+            await db.SaveChangesAsync();
+        }
+
         if (!await db.Products.AnyAsync())
         {
             await SeedProductsAsync(db);

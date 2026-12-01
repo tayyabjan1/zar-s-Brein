@@ -327,7 +327,6 @@ export function InspectorDrawer({
     <aside className="drawer" aria-label="Lead inspector">
       <div className="dh">
         <Chip text={st.name} color={st.color} />
-        {lead.sslAllotted && <Chip text="SSL" color="#34c759" />}
         <span className="sm muted">{st.probability}% likely</span>
         <span className="sp" />
         <button className="btn sm" style={{ padding: '4px 9px', fontSize: 12 }} onClick={() => onRemindLead(lead)}>
@@ -467,35 +466,6 @@ export function InspectorDrawer({
           value={lead.installationDate || ''}
           onChange={(e) => patchLead({ installationDate: e.target.value }, 'Installation date updated')}
         />
-        <span>Allot SSL</span>
-        <label className="row" style={{ gap: 8, cursor: 'pointer', padding: '4px 0' }}>
-          <input
-            type="checkbox"
-            checked={!!lead.sslAllotted}
-            style={{ width: 'auto' }}
-            onChange={(e) => patchLead({ sslAllotted: e.target.checked }, e.target.checked ? 'SSL allotted' : 'SSL removed')}
-          />
-          <span className="sm" style={{ fontWeight: 500, color: lead.sslAllotted ? '#34c759' : 'var(--muted)' }}>
-            {lead.sslAllotted ? 'SSL Allotted' : 'Not allotted'}
-          </span>
-        </label>
-        {lead.sslAllotted && (
-          <>
-            <span>SSL Domain</span>
-            <input
-              defaultValue={lead.sslDomain || ''}
-              placeholder="e.g. client.zarstech.com"
-              key={lead.id + '-ssldom'}
-              onBlur={(e) => e.target.value !== (lead.sslDomain || '') && patchLead({ sslDomain: e.target.value })}
-            />
-            <span>SSL Expiry</span>
-            <input
-              type="date"
-              value={lead.sslExpiryDate || ''}
-              onChange={(e) => patchLead({ sslExpiryDate: e.target.value })}
-            />
-          </>
-        )}
         <span>Trial period (From)</span>
         <input
           type="date"
