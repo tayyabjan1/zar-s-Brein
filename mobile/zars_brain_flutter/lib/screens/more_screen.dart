@@ -118,7 +118,13 @@ class MoreScreen extends StatelessWidget {
                   await store.checkAppUpdate();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(ok ? 'Synced with Zar\'s Brain server' : 'Could not reach server')),
+                      SnackBar(
+                        content: Text(
+                          ok
+                              ? 'Synced · ${store.leads.length} leads, ${store.products.length} products, ${store.tasks.length} tasks'
+                              : (store.lastSyncError.isNotEmpty ? store.lastSyncError : 'Could not reach server'),
+                        ),
+                      ),
                     );
                   }
                 },

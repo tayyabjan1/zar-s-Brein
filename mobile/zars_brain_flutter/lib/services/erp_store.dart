@@ -8,8 +8,8 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/erp_models.dart';
 
-const kAppVersion = '1.1.0';
-const kAppBuildNumber = 2;
+const kAppVersion = '1.1.2';
+const kAppBuildNumber = 4;
 
 class AppUpdateInfo {
   final String latestVersion;
@@ -64,6 +64,7 @@ class ErpStore extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.light;
   bool loading = true;
   bool syncing = false;
+  String lastSyncError = '';
   int quoteSeq = 1001;
   int propSeq = 101;
 
@@ -88,7 +89,10 @@ class ErpStore extends ChangeNotifier {
 
   Timer? _syncTimer;
 
-  bool get isSignedIn => currentUserId.isNotEmpty && team.any((u) => u.id == currentUserId && u.isActive);
+  bool get isSignedIn =>
+      currentUserId.isNotEmpty &&
+      (apiUrl.isEmpty || authToken.isNotEmpty) &&
+      team.any((u) => u.id == currentUserId && u.isActive);
 
   TeamMember get currentUser =>
       team.firstWhere((u) => u.id == currentUserId, orElse: () => team.isNotEmpty ? team.first : _defaultAdmin());
@@ -135,12 +139,21 @@ class ErpStore extends ChangeNotifier {
         LeadStage(id: 's9', name: 'Lost', probability: 0, kind: 'lost', color: '#ff3b30', tag: '', sortOrder: 8),
       ];
 
+  static String _normalizeApiUrl(String? raw) {
+    final s = (raw ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+    if (s.isEmpty || s.contains('10.0.2.2')) return defaultServerUrl();
+    if (!kIsWeb && (s.contains('localhost') || s.contains('127.0.0.1'))) return defaultServerUrl();
+    if (!s.startsWith('http://') && !s.startsWith('https://')) return 'https://$s';
+    return s;
+  }
+
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     final savedApi = prefs.getString(_kApiKey);
-    apiUrl = (savedApi == null || savedApi.isEmpty || savedApi.contains('10.0.2.2'))
-        ? defaultServerUrl()
-        : savedApi;
+    apiUrl = _normalizeApiUrl(savedApi);
+    if (savedApi != apiUrl) {
+      await prefs.setString(_kApiKey, apiUrl);
+    }
     authToken = prefs.getString(_kTokenKey) ?? '';
     currentUserId = prefs.getString(_kUserKey) ?? '';
     final th = prefs.getString(_kThemeKey) ?? 'light';
@@ -320,9 +333,10 @@ class ErpStore extends ChangeNotifier {
   }
 
   Future<void> setServerUrl(String url) async {
-    apiUrl = url.trim().replaceAll(RegExp(r'/+$'), '');
+    apiUrl = _normalizeApiUrl(url);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kApiKey, apiUrl);
+    lastSyncError = '';
     notifyListeners();
     if (apiUrl.isNotEmpty && isSignedIn) {
       await pullFromApi(silent: false);
@@ -330,36 +344,48 @@ class ErpStore extends ChangeNotifier {
   }
 
   // ===== HTTP Helper =====
-  Future<dynamic> _apiReq(String method, String path, {Object? body}) async {
+  Future<dynamic> _apiReq(String method, String path, {Object? body, bool recordError = false}) async {
     if (apiUrl.isEmpty) return null;
     try {
       final uri = Uri.parse('$apiUrl$path');
       final headers = <String, String>{
         'Content-Type': 'application/json',
+        'Accept': 'application/json',
         if (authToken.isNotEmpty) 'Authorization': 'Bearer $authToken',
       };
       http.Response res;
       final encoded = body != null ? jsonEncode(body) : null;
+      const timeout = Duration(seconds: 20);
       switch (method) {
         case 'GET':
-          res = await http.get(uri, headers: headers).timeout(const Duration(seconds: 7));
+          res = await http.get(uri, headers: headers).timeout(timeout);
           break;
         case 'POST':
-          res = await http.post(uri, headers: headers, body: encoded).timeout(const Duration(seconds: 7));
+          res = await http.post(uri, headers: headers, body: encoded).timeout(timeout);
           break;
         case 'PUT':
-          res = await http.put(uri, headers: headers, body: encoded).timeout(const Duration(seconds: 7));
+          res = await http.put(uri, headers: headers, body: encoded).timeout(timeout);
           break;
         case 'DELETE':
-          res = await http.delete(uri, headers: headers).timeout(const Duration(seconds: 7));
+          res = await http.delete(uri, headers: headers).timeout(timeout);
           break;
         default:
           return null;
       }
-      if (res.statusCode < 200 || res.statusCode >= 300) return null;
+      if (res.statusCode == 401) {
+        if (recordError) lastSyncError = 'Session expired (401). Please sign in again.';
+        await signOut();
+        return null;
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        if (recordError) lastSyncError = 'Server error (${res.statusCode})';
+        return null;
+      }
+      if (recordError) lastSyncError = '';
       if (res.statusCode == 204 || res.body.isEmpty) return true;
       return jsonDecode(res.body);
-    } catch (_) {
+    } catch (e) {
+      if (recordError) lastSyncError = 'Sync failed: ${e.toString().split('\n').first}';
       return null;
     }
   }
@@ -367,7 +393,7 @@ class ErpStore extends ChangeNotifier {
   // ===== Auth =====
   Future<String?> login(String usernameOrEmail, String password, {String? customApiUrl}) async {
     if (customApiUrl != null) {
-      apiUrl = customApiUrl.trim().replaceAll(RegExp(r'/+$'), '');
+      apiUrl = _normalizeApiUrl(customApiUrl);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_kApiKey, apiUrl);
     }
@@ -380,10 +406,10 @@ class ErpStore extends ChangeNotifier {
         final res = await http
             .post(
               Uri.parse('$apiUrl/api/auth/login'),
-              headers: {'Content-Type': 'application/json'},
+              headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
               body: jsonEncode({'usernameOrEmail': u, 'password': password}),
             )
-            .timeout(const Duration(seconds: 6));
+            .timeout(const Duration(seconds: 20));
 
         if (res.statusCode >= 200 && res.statusCode < 300) {
           final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -397,24 +423,26 @@ class ErpStore extends ChangeNotifier {
             team.add(synced);
           }
           currentUserId = synced.id;
+          lastSyncError = '';
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(_kTokenKey, authToken);
           await prefs.setString(_kUserKey, currentUserId);
           await _saveLocal();
-          await pullFromApi(silent: true);
+          await pullFromApi(silent: false);
           notifyListeners();
           return null;
         }
-        if (res.statusCode == 400 || res.statusCode == 401) {
+        if (res.statusCode == 400 || res.statusCode == 401 || res.statusCode == 429) {
           try {
             final err = jsonDecode(res.body) as Map<String, dynamic>;
             return (err['error'] ?? 'Invalid credentials').toString();
           } catch (_) {
-            return 'Invalid credentials';
+            return res.statusCode == 429 ? 'Too many login attempts. Wait a minute and try again.' : 'Invalid credentials';
           }
         }
-      } catch (_) {
-        // Server unreachable — fall back cleanly to offline auth
+        return 'Server returned HTTP ${res.statusCode}. Please try again.';
+      } catch (e) {
+        return 'Cannot reach $apiUrl (${e.toString().split('\n').first}). Check internet connection.';
       }
     }
 
@@ -448,7 +476,7 @@ class ErpStore extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      final data = await _apiReq('GET', '/api/workspace');
+      final data = await _apiReq('GET', '/api/workspace', recordError: true);
       if (data is Map<String, dynamic> && data['stages'] is List) {
         if (data['settings'] is Map) {
           final st = data['settings'] as Map;
@@ -473,9 +501,13 @@ class ErpStore extends ChangeNotifier {
           }
         }
         _loadFromMap(data);
+        lastSyncError = '';
         await _saveLocal();
         return true;
       }
+      return false;
+    } catch (e) {
+      lastSyncError = 'Data parse error: ${e.toString().split('\n').first}';
       return false;
     } finally {
       syncing = false;

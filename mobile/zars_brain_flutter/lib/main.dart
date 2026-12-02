@@ -214,6 +214,32 @@ class _MainShellState extends State<MainShell> {
                 ),
               ),
             ),
+          if (store.lastSyncError.isNotEmpty)
+            SafeArea(
+              bottom: false,
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: c.red.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.red.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.cloud_off_rounded, color: c.red, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(store.lastSyncError, style: TextStyle(color: c.red, fontSize: 12, fontWeight: FontWeight.w600)),
+                    ),
+                    TextButton(
+                      onPressed: () => store.pullFromApi(silent: false),
+                      child: const Text('Retry', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Expanded(child: screen),
         ],
       ),
