@@ -4,6 +4,7 @@ import { Avatar } from './components/Charts';
 import { FormSheet, type SheetConfig } from './components/FormSheet';
 import { Icon } from './components/Icons';
 import { InspectorDrawer } from './components/InspectorDrawer';
+import { PaymentInvoiceModal } from './components/PaymentInvoiceModal';
 import {
   type AppNotification,
   NotificationBanners,
@@ -12,7 +13,7 @@ import {
   sendBrowserPush,
 } from './components/Notifications';
 import { Spotlight } from './components/Spotlight';
-import type { Expense, Goal, Lead, MarketingChannel, ProjectTask, TeamMember, WorkspaceData } from './types';
+import type { Expense, Goal, Lead, MarketingChannel, Payment, ProjectTask, TeamMember, WorkspaceData } from './types';
 import {
   calcFinance,
   canEditModule,
@@ -144,6 +145,7 @@ export default function App() {
 
   const [drawer, setDrawer] = useState<{ kind: 'task' | 'lead'; id: string } | null>(null);
   const [sheet, setSheet] = useState<SheetConfig | null>(null);
+  const [invoiceModal, setInvoiceModal] = useState<{ leadId: string; payment: Payment } | null>(null);
   const [spotOpen, setSpotOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -715,33 +717,29 @@ export default function App() {
       return;
     }
 
-    // 8b. Shift to Support -> ask for Support Date & Time From - To
+    // 8b. Shift to Support -> ask for Support Start Date & End Date
     if (nameLower.includes('support')) {
       setSheet({
         title: `Shift ${lead.company} to ${target?.name || 'Support'}`,
-        okLabel: 'Save Support Schedule',
+        okLabel: 'Save Support Dates',
         fields: [
-          { k: 'supportDate', label: 'Support date', type: 'date', req: true, full: true },
-          { k: 'supportTimeFrom', label: 'Support time from (e.g. 09:00 AM)', req: true },
-          { k: 'supportTimeTo', label: 'Support time to (e.g. 06:00 PM)', req: true },
+          { k: 'supportDate', label: 'Support start date', type: 'date', req: true },
+          { k: 'supportEndDate', label: 'Support end date', type: 'date', req: true },
         ],
         initial: {
           supportDate: lead.supportDate || todayIso(),
-          supportTimeFrom: lead.supportTimeFrom || '09:00 AM',
-          supportTimeTo: lead.supportTimeTo || '06:00 PM',
+          supportEndDate: lead.supportEndDate || relDate(30),
         },
         onSave: async (v) => {
-          const sDate = String(v.supportDate || todayIso());
-          const sFrom = String(v.supportTimeFrom || '');
-          const sTo = String(v.supportTimeTo || '');
+          const sStart = String(v.supportDate || todayIso());
+          const sEnd = String(v.supportEndDate || '');
           await api.updateLead(lead.id, {
             ...lead,
             stageId: targetStageId,
-            supportDate: sDate,
-            supportTimeFrom: sFrom,
-            supportTimeTo: sTo,
+            supportDate: sStart,
+            supportEndDate: sEnd,
           });
-          await api.addLeadNote(lead.id, `Support scheduled: ${sDate} (${sFrom} – ${sTo})`);
+          await api.addLeadNote(lead.id, `Support period: ${sStart} to ${sEnd}`);
           await refresh(`Shifted to ${target?.name}`);
         },
       });
@@ -836,7 +834,7 @@ export default function App() {
         }
         const pType = String(v.paymentType) === 'Recurring' ? 'Recurring' : 'One-time';
         const dt = String(v.date) || todayIso();
-        await api.createPayment({
+        const created = await api.createPayment({
           leadId: String(v.leadId),
           amount: Number(v.amount),
           date: dt,
@@ -848,7 +846,10 @@ export default function App() {
           attachmentName: String(v.attachmentDataName || ''),
           attachmentData: String(v.attachmentData || ''),
         });
-        await refresh('Payment recorded');
+        await refresh('Payment recorded — confirmation invoice ready');
+        if (created && created.leadId) {
+          setInvoiceModal({ leadId: created.leadId, payment: created });
+        }
       },
     });
   };
@@ -1432,6 +1433,7 @@ export default function App() {
           onMoveLeadStage={handleMoveLeadStage}
           onRemindLead={openLeadReminder}
           onRecordPayment={(lid, preset) => openNewPayment(lid, preset)}
+          onOpenPaymentInvoice={(leadObj, payObj) => setInvoiceModal({ leadId: leadObj.id, payment: payObj })}
           onNewQuoteForLead={(lid) => createAndOpenQuote(lid)}
           onOpenQuote={(qid) => {
             setDrawer(null);
@@ -1442,6 +1444,20 @@ export default function App() {
       )}
 
       {sheet && <FormSheet config={sheet} onClose={() => setSheet(null)} />}
+
+      {invoiceModal && (() => {
+        const invLead = data.leads.find((x) => x.id === invoiceModal.leadId);
+        if (!invLead) return null;
+        return (
+          <PaymentInvoiceModal
+            data={data}
+            lead={invLead}
+            payment={invoiceModal.payment}
+            onClose={() => setInvoiceModal(null)}
+            onRefresh={refresh}
+          />
+        );
+      })()}
 
       {spotOpen && (
         <Spotlight

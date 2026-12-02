@@ -131,6 +131,7 @@ export interface Lead {
   trialStartDate?: string;
   trialEndDate?: string;
   supportDate?: string;
+  supportEndDate?: string;
   supportTimeFrom?: string;
   supportTimeTo?: string;
   devDueDate?: string;

@@ -8,8 +8,8 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/erp_models.dart';
 
-const kAppVersion = '1.1.2';
-const kAppBuildNumber = 4;
+const kAppVersion = '1.1.3';
+const kAppBuildNumber = 5;
 
 class AppUpdateInfo {
   final String latestVersion;
@@ -55,6 +55,7 @@ class ErpStore extends ChangeNotifier {
   String companyEmail = 'ceo@zarstech.com';
   String companyWebsite = 'https://zarstech.com';
   String companyTaxId = '';
+  String companyLogo = '';
   String bankDetails = '';
   String defaultQuoteTerms = kDefaultQuoteTerms;
   List<String> departments = List<String>.from(kDefaultDepartments);
@@ -488,6 +489,7 @@ class ErpStore extends ChangeNotifier {
           companyEmail = (st['companyEmail'] ?? '').toString();
           companyWebsite = (st['companyWebsite'] ?? '').toString();
           companyTaxId = (st['companyTaxId'] ?? '').toString();
+          companyLogo = (st['companyLogo'] ?? '').toString();
           bankDetails = (st['bankDetails'] ?? '').toString();
           final dqt = (st['defaultQuoteTerms'] ?? '').toString();
           defaultQuoteTerms = dqt.trim().isEmpty ? kDefaultQuoteTerms : dqt;
@@ -1151,6 +1153,7 @@ class ErpStore extends ChangeNotifier {
       'companyEmail': companyEmail,
       'companyWebsite': companyWebsite,
       'companyTaxId': companyTaxId,
+      'companyLogo': companyLogo,
       'bankDetails': bankDetails,
       'currencySymbol': currency,
       'defaultQuoteTerms': defaultQuoteTerms,

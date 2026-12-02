@@ -202,6 +202,7 @@ public class LeadsController : ControllerBase
         l.TrialStartDate = input.TrialStartDate ?? "";
         l.TrialEndDate = input.TrialEndDate ?? "";
         l.SupportDate = input.SupportDate ?? "";
+        l.SupportEndDate = input.SupportEndDate ?? "";
         l.SupportTimeFrom = input.SupportTimeFrom ?? "";
         l.SupportTimeTo = input.SupportTimeTo ?? "";
         l.DevDueDate = input.DevDueDate ?? "";

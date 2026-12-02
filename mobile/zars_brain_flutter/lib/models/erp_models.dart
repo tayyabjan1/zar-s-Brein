@@ -423,6 +423,7 @@ class LeadItem {
   String trialStartDate;
   String trialEndDate;
   String supportDate;
+  String supportEndDate;
   String supportTimeFrom;
   String supportTimeTo;
   String devDueDate;
@@ -450,6 +451,7 @@ class LeadItem {
     this.trialStartDate = '',
     this.trialEndDate = '',
     this.supportDate = '',
+    this.supportEndDate = '',
     this.supportTimeFrom = '',
     this.supportTimeTo = '',
     this.devDueDate = '',
@@ -482,6 +484,7 @@ class LeadItem {
       trialStartDate: (j['trialStartDate'] ?? j['trialFrom'] ?? '').toString(),
       trialEndDate: (j['trialEndDate'] ?? j['trialTo'] ?? '').toString(),
       supportDate: (j['supportDate'] ?? j['supDate'] ?? '').toString(),
+      supportEndDate: (j['supportEndDate'] ?? j['supEnd'] ?? '').toString(),
       supportTimeFrom: (j['supportTimeFrom'] ?? j['supFrom'] ?? '').toString(),
       supportTimeTo: (j['supportTimeTo'] ?? j['supTo'] ?? '').toString(),
       devDueDate: (j['devDueDate'] ?? j['devDue'] ?? '').toString(),
@@ -513,6 +516,7 @@ class LeadItem {
         'trialStartDate': trialStartDate,
         'trialEndDate': trialEndDate,
         'supportDate': supportDate,
+        'supportEndDate': supportEndDate,
         'supportTimeFrom': supportTimeFrom,
         'supportTimeTo': supportTimeTo,
         'devDueDate': devDueDate,

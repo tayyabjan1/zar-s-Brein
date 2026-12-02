@@ -8,6 +8,7 @@ import '../models/erp_models.dart';
 import '../services/erp_store.dart';
 import '../theme/apple_theme.dart';
 import '../widgets/ios_widgets.dart';
+import '../widgets/payment_invoice_sheet.dart';
 import 'quotes_proposals_screens.dart';
 
 class LeadsScreen extends StatefulWidget {
@@ -707,12 +708,12 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                     },
                   ),
                   ListTile(
-                    title: const Text('Support schedule'),
+                    title: const Text('Support period'),
                     trailing: Text(
-                      l.supportTimeFrom.isNotEmpty || l.supportTimeTo.isNotEmpty
-                          ? '${l.supportDate.isNotEmpty ? '${store.fmtDate(l.supportDate)} · ' : ''}${l.supportTimeFrom} – ${l.supportTimeTo}'
-                          : 'Set time',
-                      style: TextStyle(color: (l.supportTimeFrom.isEmpty && l.supportTimeTo.isEmpty) ? c.tint : c.sub, fontSize: 12.5),
+                      l.supportDate.isNotEmpty || l.supportEndDate.isNotEmpty
+                          ? '${l.supportDate.isNotEmpty ? store.fmtDate(l.supportDate) : '—'} → ${l.supportEndDate.isNotEmpty ? store.fmtDate(l.supportEndDate) : '—'}'
+                          : 'Set dates',
+                      style: TextStyle(color: (l.supportDate.isEmpty && l.supportEndDate.isEmpty) ? c.tint : c.sub, fontSize: 12.5),
                     ),
                     onTap: () => showSupportScheduleSheet(context, store, l),
                   ),
@@ -771,6 +772,17 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                               const SizedBox(width: 8),
                               StatusChip(lbl, isRec ? c.purple : c.green),
                               const Spacer(),
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xFF5420A8),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                onPressed: () => showPaymentInvoiceSheet(context, store, l, p),
+                                icon: const Icon(Icons.picture_as_pdf_rounded, size: 15),
+                                label: const Text('Invoice', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                              ),
                               IconButton(
                                 icon: Icon(Icons.delete_outline, color: c.red, size: 18),
                                 onPressed: () => store.deletePayment(p.id),
@@ -988,8 +1000,8 @@ void showNewLeadSheet(BuildContext context, ErpStore store, {String? stageId, Le
   final emailCtrl = TextEditingController(text: existing?.email ?? '');
   final nextCtrl = TextEditingController(text: existing?.nextFollowUp ?? store.relDate(2));
   final installCtrl = TextEditingController(text: existing?.installationDate ?? '');
-  final supFromCtrl = TextEditingController(text: existing?.supportTimeFrom ?? '');
-  final supToCtrl = TextEditingController(text: existing?.supportTimeTo ?? '');
+  final supStartCtrl = TextEditingController(text: existing?.supportDate ?? '');
+  final supEndCtrl = TextEditingController(text: existing?.supportEndDate ?? '');
   String stId = existing?.stageId ?? stageId ?? (store.stages.isNotEmpty ? store.stages.first.id : 's1');
   String ownerId = existing?.ownerId ?? (store.currentUserId.isNotEmpty ? store.currentUserId : store.team.first.id);
   String src = existing?.source ?? 'Referral';
@@ -1064,9 +1076,9 @@ void showNewLeadSheet(BuildContext context, ErpStore store, {String? stageId, Le
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(child: TextField(controller: supFromCtrl, decoration: const InputDecoration(labelText: 'Support from (e.g. 09:00 AM)'))),
+                  Expanded(child: TextField(controller: supStartCtrl, decoration: const InputDecoration(labelText: 'Support start (YYYY-MM-DD)'))),
                   const SizedBox(width: 10),
-                  Expanded(child: TextField(controller: supToCtrl, decoration: const InputDecoration(labelText: 'Support to (e.g. 06:00 PM)'))),
+                  Expanded(child: TextField(controller: supEndCtrl, decoration: const InputDecoration(labelText: 'Support end (YYYY-MM-DD)'))),
                 ],
               ),
               const SizedBox(height: 16),
@@ -1090,8 +1102,8 @@ void showNewLeadSheet(BuildContext context, ErpStore store, {String? stageId, Le
                       createdDate: store.todayStr(),
                       nextFollowUp: nextCtrl.text.trim(),
                       installationDate: installCtrl.text.trim(),
-                      supportTimeFrom: supFromCtrl.text.trim(),
-                      supportTimeTo: supToCtrl.text.trim(),
+                      supportDate: supStartCtrl.text.trim(),
+                      supportEndDate: supEndCtrl.text.trim(),
                       activities: [],
                     ));
                   } else {
@@ -1109,8 +1121,8 @@ void showNewLeadSheet(BuildContext context, ErpStore store, {String? stageId, Le
                     existing.email = emailCtrl.text.trim();
                     existing.nextFollowUp = nextCtrl.text.trim();
                     existing.installationDate = installCtrl.text.trim();
-                    existing.supportTimeFrom = supFromCtrl.text.trim();
-                    existing.supportTimeTo = supToCtrl.text.trim();
+                    existing.supportDate = supStartCtrl.text.trim();
+                    existing.supportEndDate = supEndCtrl.text.trim();
                     store.updateLead(existing, oldStageId: oldStage, oldOwnerId: oldOwner);
                   }
                   Navigator.pop(ctx);
@@ -1239,7 +1251,7 @@ void showRecordPaymentSheet(
                   final amt = double.tryParse(amtCtrl.text) ?? 0;
                   if (amt <= 0) return;
                   final dt = dateCtrl.text.trim().isEmpty ? store.todayStr() : dateCtrl.text.trim();
-                  store.addPayment(PaymentItem(
+                  final newPay = PaymentItem(
                     id: store.uid('y'),
                     leadId: selLead,
                     amount: amt,
@@ -1250,8 +1262,13 @@ void showRecordPaymentSheet(
                     billingMonth: ptype == 'Recurring' ? (monthCtrl.text.trim().isEmpty ? dt.substring(0, 7) : monthCtrl.text.trim()) : '',
                     attachmentName: attName,
                     attachmentData: attData,
-                  ));
+                  );
+                  store.addPayment(newPay);
                   Navigator.pop(ctx);
+                  final targetLead = store.leadById(selLead);
+                  if (targetLead != null && context.mounted) {
+                    showPaymentInvoiceSheet(context, store, targetLead, newPay);
+                  }
                 },
                 child: const Text('Save payment'),
               ),
@@ -1330,9 +1347,21 @@ void showLeadReminderSheet(BuildContext context, ErpStore store, LeadItem l) {
 }
 
 void showSupportScheduleSheet(BuildContext context, ErpStore store, LeadItem l, {String? targetStageId}) {
-  final dateCtrl = TextEditingController(text: l.supportDate.isEmpty ? store.todayStr() : l.supportDate);
-  final fromCtrl = TextEditingController(text: l.supportTimeFrom.isEmpty ? '09:00 AM' : l.supportTimeFrom);
-  final toCtrl = TextEditingController(text: l.supportTimeTo.isEmpty ? '06:00 PM' : l.supportTimeTo);
+  final startCtrl = TextEditingController(text: l.supportDate.isEmpty ? store.todayStr() : l.supportDate);
+  final endCtrl = TextEditingController(text: l.supportEndDate.isEmpty ? store.relDate(30) : l.supportEndDate);
+
+  Future<void> pickDate(TextEditingController ctrl) async {
+    final init = DateTime.tryParse(ctrl.text.trim()) ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: init,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+    );
+    if (picked != null) {
+      ctrl.text = '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    }
+  }
 
   showModalBottomSheet(
     context: context,
@@ -1343,15 +1372,27 @@ void showSupportScheduleSheet(BuildContext context, ErpStore store, LeadItem l, 
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Support Schedule — ${l.company}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text('Support Period — ${l.company}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
-          TextField(controller: dateCtrl, decoration: const InputDecoration(labelText: 'Support date (YYYY-MM-DD)')),
-          const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(child: TextField(controller: fromCtrl, decoration: const InputDecoration(labelText: 'Support from'))),
+              Expanded(
+                child: TextField(
+                  controller: startCtrl,
+                  readOnly: true,
+                  onTap: () => pickDate(startCtrl),
+                  decoration: const InputDecoration(labelText: 'Support start date', suffixIcon: Icon(Icons.calendar_today_rounded, size: 18)),
+                ),
+              ),
               const SizedBox(width: 10),
-              Expanded(child: TextField(controller: toCtrl, decoration: const InputDecoration(labelText: 'Support to'))),
+              Expanded(
+                child: TextField(
+                  controller: endCtrl,
+                  readOnly: true,
+                  onTap: () => pickDate(endCtrl),
+                  decoration: const InputDecoration(labelText: 'Support end date', suffixIcon: Icon(Icons.calendar_today_rounded, size: 18)),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -1359,14 +1400,13 @@ void showSupportScheduleSheet(BuildContext context, ErpStore store, LeadItem l, 
             onPressed: () async {
               final old = l.stageId;
               if (targetStageId != null) l.stageId = targetStageId;
-              l.supportDate = dateCtrl.text.trim();
-              l.supportTimeFrom = fromCtrl.text.trim();
-              l.supportTimeTo = toCtrl.text.trim();
+              l.supportDate = startCtrl.text.trim();
+              l.supportEndDate = endCtrl.text.trim();
               await store.updateLead(l, oldStageId: old);
-              await store.addLeadNote(l, 'Support scheduled: ${l.supportDate} (${l.supportTimeFrom} – ${l.supportTimeTo})');
+              await store.addLeadNote(l, 'Support period: ${l.supportDate} to ${l.supportEndDate}');
               if (ctx.mounted) Navigator.pop(ctx);
             },
-            child: const Text('Save support schedule'),
+            child: const Text('Save support dates'),
           ),
         ],
       ),

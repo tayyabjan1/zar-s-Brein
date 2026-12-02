@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api';
-import type { Lead, ProjectTask, WorkspaceData } from '../types';
+import type { Lead, Payment, ProjectTask, WorkspaceData } from '../types';
 import {
   calcQuoteTotals,
   fmtDate,
@@ -27,6 +27,7 @@ interface Props {
     leadId: string,
     preset?: { paymentType?: 'One-time' | 'Recurring'; billingCycle?: string; billingMonth?: string; amount?: number }
   ) => void;
+  onOpenPaymentInvoice: (lead: Lead, payment: Payment) => void;
   onNewQuoteForLead: (leadId: string) => void;
   onOpenQuote: (quoteId: string) => void;
 }
@@ -39,6 +40,7 @@ export function InspectorDrawer({
   onMoveLeadStage,
   onRemindLead,
   onRecordPayment,
+  onOpenPaymentInvoice,
   onNewQuoteForLead,
   onOpenQuote,
 }: Props) {
@@ -478,25 +480,17 @@ export function InspectorDrawer({
           value={lead.trialEndDate || ''}
           onChange={(e) => patchLead({ trialEndDate: e.target.value })}
         />
-        <span>Support date</span>
+        <span>Support start date</span>
         <input
           type="date"
           value={lead.supportDate || ''}
-          onChange={(e) => patchLead({ supportDate: e.target.value })}
+          onChange={(e) => patchLead({ supportDate: e.target.value }, 'Support start date updated')}
         />
-        <span>Support time (From)</span>
+        <span>Support end date</span>
         <input
-          defaultValue={lead.supportTimeFrom || ''}
-          placeholder="e.g. 09:00 AM"
-          key={lead.id + '-stf'}
-          onBlur={(e) => e.target.value !== (lead.supportTimeFrom || '') && patchLead({ supportTimeFrom: e.target.value })}
-        />
-        <span>Support time (To)</span>
-        <input
-          defaultValue={lead.supportTimeTo || ''}
-          placeholder="e.g. 06:00 PM"
-          key={lead.id + '-stt'}
-          onBlur={(e) => e.target.value !== (lead.supportTimeTo || '') && patchLead({ supportTimeTo: e.target.value })}
+          type="date"
+          value={lead.supportEndDate || ''}
+          onChange={(e) => patchLead({ supportEndDate: e.target.value }, 'Support end date updated')}
         />
         {lead.devDueDate && (
           <>
@@ -649,9 +643,19 @@ export function InspectorDrawer({
       )}
 
       <div className="dsec">
-        <div className="row">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <b style={{ margin: 0 }}>Payments</b>
           <span className="sp" />
+          {leadPayments.length > 0 && (
+            <button
+              type="button"
+              className="btn sm"
+              style={{ color: '#5420A8', borderColor: 'rgba(84,32,168,0.35)' }}
+              onClick={() => onOpenPaymentInvoice(lead, leadPayments[0])}
+            >
+              🧾 Invoice PDF
+            </button>
+          )}
           <button className="btn sm" onClick={() => onRecordPayment(lead.id)}>
             Record payment
           </button>
@@ -685,6 +689,14 @@ export function InspectorDrawer({
                     {p.method} · {fmtDate(p.date)}
                   </span>
                   <span className="sp" />
+                  <button
+                    type="button"
+                    className="btn sm"
+                    style={{ padding: '3px 9px', minHeight: 24, fontSize: 11.5, color: '#5420A8', borderColor: 'rgba(84,32,168,0.3)' }}
+                    onClick={() => onOpenPaymentInvoice(lead, p)}
+                  >
+                    🧾 Invoice & Send
+                  </button>
                   {p.attachmentData && (
                     <a
                       href={p.attachmentData}

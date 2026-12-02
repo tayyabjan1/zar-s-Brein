@@ -4,18 +4,23 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : FlutterActivity() {
     private val channelName = "zars.brain/notifications"
@@ -46,10 +51,51 @@ class MainActivity : FlutterActivity() {
                     val url = call.argument<String>("url") ?: "https://zarsbrain.zarstech.com/zars-brain.apk"
                     showSystemNotification(title, body, url)
                     result.success(true)
+                } else if (call.method == "saveAndOpenPdf") {
+                    val fileName = call.argument<String>("fileName") ?: "Invoice.pdf"
+                    val bytes = call.argument<ByteArray>("bytes")
+                    if (bytes == null) {
+                        result.error("NO_DATA", "PDF bytes missing", null)
+                    } else {
+                        try {
+                            val saved = savePdfToDownloads(fileName, bytes)
+                            result.success(saved)
+                        } catch (e: Exception) {
+                            result.error("SAVE_ERR", e.message, null)
+                        }
+                    }
                 } else {
                     result.notImplemented()
                 }
             }
+    }
+
+    private fun savePdfToDownloads(fileName: String, bytes: ByteArray): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Could not create Downloads entry")
+            contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+            try {
+                val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/pdf")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(viewIntent)
+            } catch (_: Exception) {
+                // Saved cleanly even if no PDF viewer is installed
+            }
+            return "Downloads/$fileName"
+        } else {
+            val dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
+            val outFile = File(dir, fileName)
+            FileOutputStream(outFile).use { it.write(bytes) }
+            return outFile.absolutePath
+        }
     }
 
     private fun showSystemNotification(title: String, body: String, url: String) {

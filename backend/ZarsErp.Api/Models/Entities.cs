@@ -164,7 +164,8 @@ public class Lead
     public string SslExpiryDate { get; set; } = string.Empty;
     public string TrialStartDate { get; set; } = string.Empty;
     public string TrialEndDate { get; set; } = string.Empty;
-    public string SupportDate { get; set; } = string.Empty;
+    public string SupportDate { get; set; } = string.Empty; // Support start date
+    public string SupportEndDate { get; set; } = string.Empty; // Support end date
     public string SupportTimeFrom { get; set; } = string.Empty;
     public string SupportTimeTo { get; set; } = string.Empty;
     public string DevDueDate { get; set; } = string.Empty;

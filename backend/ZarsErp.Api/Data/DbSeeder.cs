@@ -120,6 +120,7 @@ public static class DbSeeder
                 if (!leadCols.Contains("TrialStartDate")) await ExecAsync("ALTER TABLE Leads ADD COLUMN TrialStartDate TEXT NOT NULL DEFAULT '';");
                 if (!leadCols.Contains("TrialEndDate")) await ExecAsync("ALTER TABLE Leads ADD COLUMN TrialEndDate TEXT NOT NULL DEFAULT '';");
                 if (!leadCols.Contains("SupportDate")) await ExecAsync("ALTER TABLE Leads ADD COLUMN SupportDate TEXT NOT NULL DEFAULT '';");
+                if (!leadCols.Contains("SupportEndDate")) await ExecAsync("ALTER TABLE Leads ADD COLUMN SupportEndDate TEXT NOT NULL DEFAULT '';");
                 if (!leadCols.Contains("SupportTimeFrom")) await ExecAsync("ALTER TABLE Leads ADD COLUMN SupportTimeFrom TEXT NOT NULL DEFAULT '';");
                 if (!leadCols.Contains("SupportTimeTo")) await ExecAsync("ALTER TABLE Leads ADD COLUMN SupportTimeTo TEXT NOT NULL DEFAULT '';");
                 if (!leadCols.Contains("DevDueDate")) await ExecAsync("ALTER TABLE Leads ADD COLUMN DevDueDate TEXT NOT NULL DEFAULT '';");
