@@ -108,6 +108,11 @@ export const api = {
   resetWorkspace: () => (isLocalMode() ? localBackend.resetWorkspace() : req<WorkspaceData>('/workspace/reset', { method: 'POST' })),
   updateSettings: (s: WorkspaceSettings) =>
     isLocalMode() ? localBackend.updateSettings(s) : req<WorkspaceSettings>('/workspace/settings', { method: 'PUT', body: JSON.stringify(s) }),
+  pushAppUpdate: (dto: { version?: string; buildNumber?: number; releaseNotes?: string; mandatory?: boolean; apkUrl?: string }) =>
+    req<{ latestVersion: string; buildNumber: number; releaseNotes: string; mandatory: boolean; apkUrl: string }>('/app/push-update', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    }),
 
   // Projects & Milestones
   createProject: (p: Partial<Project>) =>

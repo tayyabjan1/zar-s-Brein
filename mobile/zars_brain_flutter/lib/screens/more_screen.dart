@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/erp_models.dart';
 import '../services/erp_store.dart';
 import '../theme/apple_theme.dart';
@@ -114,9 +115,42 @@ class MoreScreen extends StatelessWidget {
                     : Text('Refresh', style: TextStyle(color: c.tint, fontWeight: FontWeight.w600)),
                 onTap: () async {
                   final ok = await store.pullFromApi(silent: false);
+                  await store.checkAppUpdate();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(ok ? 'Synced with Zar\'s Brain server' : 'Could not reach server')),
+                    );
+                  }
+                },
+              ),
+              ListTile(
+                title: const Text('App version & updates'),
+                subtitle: Text(
+                  store.hasAppUpdate
+                      ? 'v$kAppVersion → v${store.availableUpdate!.latestVersion} available'
+                      : 'v$kAppVersion (Build $kAppBuildNumber) · Up to date',
+                  style: TextStyle(color: store.hasAppUpdate ? const Color(0xFF8B35FF) : c.sub, fontSize: 12),
+                ),
+                trailing: Text(
+                  store.hasAppUpdate ? 'Install' : 'Check',
+                  style: TextStyle(color: store.hasAppUpdate ? const Color(0xFF8B35FF) : c.tint, fontWeight: FontWeight.w700),
+                ),
+                onTap: () async {
+                  if (store.hasAppUpdate && store.availableUpdate != null) {
+                    final u = Uri.tryParse(store.availableUpdate!.apkUrl);
+                    if (u != null) await launchUrl(u, mode: LaunchMode.externalApplication);
+                    return;
+                  }
+                  final hasUpd = await store.checkAppUpdate(forceNotify: true);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          hasUpd
+                              ? 'Update v${store.availableUpdate!.latestVersion} available! Tap Install.'
+                              : 'Zar\'s Brain v$kAppVersion is up to date.',
+                        ),
+                      ),
                     );
                   }
                 },

@@ -1,7 +1,7 @@
 name: zars_brain_flutter
 description: Zar's Brain by ZarsTech — Apple-minimal iOS/Android ERP app migrated from HTML with all 9 modules and live .NET 10 API sync.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

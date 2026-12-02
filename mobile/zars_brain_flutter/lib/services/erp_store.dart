@@ -2,10 +2,30 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/erp_models.dart';
+
+const kAppVersion = '1.1.0';
+const kAppBuildNumber = 2;
+
+class AppUpdateInfo {
+  final String latestVersion;
+  final int buildNumber;
+  final String releaseNotes;
+  final bool mandatory;
+  final String apkUrl;
+
+  const AppUpdateInfo({
+    required this.latestVersion,
+    required this.buildNumber,
+    required this.releaseNotes,
+    required this.mandatory,
+    required this.apkUrl,
+  });
+}
 
 class ErpStore extends ChangeNotifier {
   static const _kDataKey = 'zars_brain_flutter_v1';
@@ -13,6 +33,8 @@ class ErpStore extends ChangeNotifier {
   static const _kTokenKey = 'zars_brain_token';
   static const _kUserKey = 'zars_brain_me';
   static const _kThemeKey = 'zars_brain_theme';
+  static const _kNotifiedBuildKey = 'zars_brain_notified_build';
+  static const _notifChannel = MethodChannel('zars.brain/notifications');
 
   static String defaultServerUrl() {
     if (kIsWeb) {
@@ -59,6 +81,10 @@ class ErpStore extends ChangeNotifier {
   List<SoftwareProduct> products = [];
   List<ActivityEntry> activity = [];
   List<AppNotif> notifications = [];
+  AppUpdateInfo? availableUpdate;
+  bool updateBannerDismissed = false;
+
+  bool get hasAppUpdate => availableUpdate != null && availableUpdate!.buildNumber > kAppBuildNumber;
 
   Timer? _syncTimer;
 
@@ -139,10 +165,79 @@ class ErpStore extends ChangeNotifier {
     if (isSignedIn && apiUrl.isNotEmpty) {
       await pullFromApi(silent: true);
     }
+    if (apiUrl.isNotEmpty) {
+      await checkAppUpdate();
+    }
     _syncTimer?.cancel();
     _syncTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (isSignedIn && apiUrl.isNotEmpty) pullFromApi(silent: true);
+      if (apiUrl.isNotEmpty) checkAppUpdate();
     });
+  }
+
+  Future<bool> checkAppUpdate({bool forceNotify = false}) async {
+    if (apiUrl.isEmpty) return false;
+    try {
+      final res = await http.get(Uri.parse('$apiUrl/api/app/version')).timeout(const Duration(seconds: 6));
+      if (res.statusCode < 200 || res.statusCode >= 300) return false;
+      final d = jsonDecode(res.body) as Map<String, dynamic>;
+      final ver = (d['latestVersion'] ?? kAppVersion).toString();
+      final bld = (d['buildNumber'] is num) ? (d['buildNumber'] as num).toInt() : int.tryParse('${d['buildNumber']}') ?? kAppBuildNumber;
+      final notes = (d['releaseNotes'] ?? 'A new version of Zar\'s Brain is ready.').toString();
+      final mand = d['mandatory'] == true;
+      final url = (d['apkUrl'] ?? '$apiUrl/zars-brain.apk').toString();
+
+      if (bld > kAppBuildNumber) {
+        availableUpdate = AppUpdateInfo(
+          latestVersion: ver,
+          buildNumber: bld,
+          releaseNotes: notes,
+          mandatory: mand,
+          apkUrl: url,
+        );
+        final prefs = await SharedPreferences.getInstance();
+        final lastNotified = prefs.getInt(_kNotifiedBuildKey) ?? 0;
+        if (forceNotify || bld > lastNotified) {
+          await prefs.setInt(_kNotifiedBuildKey, bld);
+          updateBannerDismissed = false;
+          notifications.insert(
+            0,
+            AppNotif(
+              id: uid('upd'),
+              module: 'App Update',
+              title: 'Update Available · v$ver',
+              body: notes.isEmpty ? 'Tap to download and install the latest Zar\'s Brain APK.' : notes,
+              color: '#8B35FF',
+              time: DateFormat('HH:mm').format(DateTime.now()),
+            ),
+          );
+          if (!kIsWeb) {
+            try {
+              await _notifChannel.invokeMethod('showUpdateNotification', {
+                'title': "Zar's Brain v$ver Available",
+                'body': notes.isEmpty ? 'Tap to download and install the latest update.' : notes,
+                'url': url,
+              });
+            } catch (_) {
+              // Platform channel unavailable on non-Android targets
+            }
+          }
+        }
+        notifyListeners();
+        return true;
+      } else {
+        availableUpdate = null;
+        notifyListeners();
+        return false;
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void dismissUpdateBanner() {
+    updateBannerDismissed = true;
+    notifyListeners();
   }
 
   @override

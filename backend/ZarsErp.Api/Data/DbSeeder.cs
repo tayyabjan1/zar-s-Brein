@@ -69,6 +69,16 @@ public static class DbSeeder
                     await ExecAsync("ALTER TABLE Settings ADD COLUMN BankDetails TEXT NOT NULL DEFAULT '';");
                 if (!setCols.Contains("DefaultQuoteTerms"))
                     await ExecAsync("ALTER TABLE Settings ADD COLUMN DefaultQuoteTerms TEXT NOT NULL DEFAULT '';");
+                if (!setCols.Contains("AppLatestVersion"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN AppLatestVersion TEXT NOT NULL DEFAULT '1.1.0';");
+                if (!setCols.Contains("AppBuildNumber"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN AppBuildNumber INTEGER NOT NULL DEFAULT 2;");
+                if (!setCols.Contains("AppReleaseNotes"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN AppReleaseNotes TEXT NOT NULL DEFAULT 'New Product Hub, Company Profile setup, Quotation Terms & Conditions, and ERP updates.';");
+                if (!setCols.Contains("AppUpdateMandatory"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN AppUpdateMandatory INTEGER NOT NULL DEFAULT 0;");
+                if (!setCols.Contains("AppApkUrl"))
+                    await ExecAsync("ALTER TABLE Settings ADD COLUMN AppApkUrl TEXT NOT NULL DEFAULT 'https://zarsbrain.zarstech.com/zars-brain.apk';");
             }
 
             // Safely add Attachment & BillingMonth columns to Payments if missing

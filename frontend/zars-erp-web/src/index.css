@@ -720,3 +720,86 @@ input[type="range"] { width: 100%; accent-color: var(--blue); }
   .main, .view, .grid, .sticky { display: block !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; position: static !important; }
   .paper { box-shadow: none !important; border: 0 !important; padding: 10px 0 !important; }
 }
+
+/* ===== ZarsTech Violet Product Hub (Light & Dark Mode) ===== */
+.zt-hub {
+  --zt-bg: #F4F1FA;
+  --zt-panel: #FFFFFF;
+  --zt-card: #FFFFFF;
+  --zt-cardg: linear-gradient(160deg, #FFFFFF, #FBF9FF);
+  --zt-text: #140E22;
+  --zt-t2: #4B4560;
+  --zt-t3: #3A3450;
+  --zt-t4: #2A2340;
+  --zt-muted: #625B76;
+  --zt-acc: #5420A8;
+  --zt-acc2: #6A2BD0;
+  --zt-ok: #127A4B;
+  --zt-line: 84, 32, 168;
+  --zt-surf: 84, 32, 168;
+  --zt-inv-bg: #140E22;
+  --zt-inv-fg: #FFFFFF;
+  --zt-pricegr: linear-gradient(90deg, #140E22, #5420A8);
+  --zt-price-box: rgba(84, 32, 168, 0.06);
+  position: relative;
+  border-radius: 22px;
+  padding: 20px;
+  background: var(--zt-bg);
+  color: var(--zt-text);
+  overflow: hidden;
+}
+[data-theme="dark"] .zt-hub {
+  --zt-bg: #08060F;
+  --zt-panel: #0D0918;
+  --zt-card: #110C1E;
+  --zt-cardg: linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
+  --zt-text: #FFFFFF;
+  --zt-t2: #C9C3D6;
+  --zt-t3: #D8D2E4;
+  --zt-t4: #E8DEFA;
+  --zt-muted: #A7A0B5;
+  --zt-acc: #D9B9FF;
+  --zt-acc2: #B66AFF;
+  --zt-ok: #7FE0B0;
+  --zt-line: 217, 185, 255;
+  --zt-surf: 255, 255, 255;
+  --zt-inv-bg: #FFFFFF;
+  --zt-inv-fg: #08060F;
+  --zt-pricegr: linear-gradient(90deg, #FFFFFF, #D9B9FF);
+  --zt-price-box: rgba(8, 6, 15, 0.55);
+}
+.zt-hub .zb-card {
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--zt-card);
+  border: 1px solid rgba(var(--zt-line), 0.14);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  display: flex;
+  flex-direction: column;
+}
+html[data-theme="light"] .zt-hub .zb-card,
+:root:not([data-theme="dark"]) .zt-hub .zb-card {
+  box-shadow: 0 10px 30px rgba(60, 30, 120, 0.08);
+}
+.zt-hub .zb-card:hover {
+  border-color: rgba(182, 106, 255, 0.55);
+  transform: translateY(-2px);
+}
+.zt-hub .zb-ghost {
+  border-radius: 12px;
+  border: 1px solid rgba(var(--zt-line), 0.2);
+  background: rgba(var(--zt-surf), 0.04);
+  color: var(--zt-text);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.zt-hub .zb-ghost:hover {
+  background: rgba(var(--zt-surf), 0.09);
+}
+.zt-hub .zb-price-grad {
+  background: var(--zt-pricegr);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

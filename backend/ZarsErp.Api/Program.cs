@@ -135,6 +135,7 @@ app.Use(async (ctx, next) =>
     if (!path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) ||
         HttpMethods.IsOptions(ctx.Request.Method) ||
         path.Equals("/api/health", StringComparison.OrdinalIgnoreCase) ||
+        path.Equals("/api/app/version", StringComparison.OrdinalIgnoreCase) ||
         path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase))
     {
         await next();
@@ -178,7 +179,8 @@ app.Use(async (ctx, next) =>
     if (!isAdmin && (
         path.StartsWith("/api/workspace/reset", StringComparison.OrdinalIgnoreCase) ||
         path.StartsWith("/api/workspace/clear", StringComparison.OrdinalIgnoreCase) ||
-        path.StartsWith("/api/workspace/settings", StringComparison.OrdinalIgnoreCase)))
+        path.StartsWith("/api/workspace/settings", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith("/api/app/push-update", StringComparison.OrdinalIgnoreCase)))
     {
         ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
         ctx.Response.ContentType = "application/json";

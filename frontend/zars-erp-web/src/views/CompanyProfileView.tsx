@@ -283,6 +283,76 @@ export function CompanyProfileView({
             {saving ? 'Saving...' : 'Save Company Profile'}
           </button>
         </div>
+
+        <hr style={{ border: 0, borderTop: '1px solid var(--sep)', margin: '22px 0 16px' }} />
+        <div className="row" style={{ marginBottom: 10 }}>
+          <div style={{ fontWeight: 650, fontSize: 15 }}>Flutter App Update Push Notification</div>
+          <Chip text={`v${form.appLatestVersion || '1.1.0'} · Build ${form.appBuildNumber || 2}`} color="#8B35FF" />
+        </div>
+        <p className="sm muted" style={{ margin: '0 0 12px' }}>
+          Send a server push notification to all Flutter Android app users alerting them to download and install the latest APK update.
+        </p>
+        <div className="f2">
+          <label>
+            Latest App Version
+            <input
+              value={form.appLatestVersion || '1.1.0'}
+              placeholder="e.g. 1.2.0"
+              onChange={(e) => setForm({ ...form, appLatestVersion: e.target.value })}
+            />
+          </label>
+          <label>
+            Build Number (increment to notify devices)
+            <input
+              type="number"
+              min={1}
+              value={form.appBuildNumber || 2}
+              onChange={(e) => setForm({ ...form, appBuildNumber: Number(e.target.value) || 1 })}
+            />
+          </label>
+        </div>
+        <label style={{ marginBottom: 12 }}>
+          Update Notification Message / Release Notes
+          <textarea
+            rows={2}
+            value={form.appReleaseNotes || ''}
+            placeholder="What's new in this update?"
+            onChange={(e) => setForm({ ...form, appReleaseNotes: e.target.value })}
+          />
+        </label>
+        <div className="row">
+          <span className="sm muted">APK URL: {form.appApkUrl || 'https://zarsbrain.zarstech.com/zars-brain.apk'}</span>
+          <span className="sp" />
+          <button
+            type="button"
+            className="btn"
+            style={{ background: '#8B35FF', color: '#fff', fontWeight: 600 }}
+            onClick={async () => {
+              try {
+                const nextBuild = (form.appBuildNumber || 2) + 1;
+                const res = await api.pushAppUpdate({
+                  version: form.appLatestVersion || '1.1.0',
+                  buildNumber: nextBuild,
+                  releaseNotes: form.appReleaseNotes || 'New update available for Zar\'s Brain.',
+                  mandatory: !!form.appUpdateMandatory,
+                  apkUrl: form.appApkUrl || 'https://zarsbrain.zarstech.com/zars-brain.apk',
+                });
+                setForm((prev) => ({
+                  ...prev,
+                  appLatestVersion: res.latestVersion,
+                  appBuildNumber: res.buildNumber,
+                  appReleaseNotes: res.releaseNotes,
+                }));
+                await onRefresh(`App update notification v${res.latestVersion} (Build ${res.buildNumber}) pushed!`);
+                onToast(`Push notification triggered for Flutter app v${res.latestVersion} (Build ${res.buildNumber})`);
+              } catch (err) {
+                onToast((err as Error).message || 'Failed to push app update');
+              }
+            }}
+          >
+            🔔 Push Update Notification to App
+          </button>
+        </div>
       </form>
 
       <div className="sticky rise" style={{ ['--i' as string]: 1 }}>

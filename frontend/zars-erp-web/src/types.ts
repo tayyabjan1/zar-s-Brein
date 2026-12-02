@@ -15,6 +15,11 @@ export interface WorkspaceSettings {
   nextQuoteNumber: number;
   nextProposalNumber: number;
   departments?: string;
+  appLatestVersion?: string;
+  appBuildNumber?: number;
+  appReleaseNotes?: string;
+  appUpdateMandatory?: boolean;
+  appApkUrl?: string;
 }
 
 export type AccessLevel = 'none' | 'view' | 'full';

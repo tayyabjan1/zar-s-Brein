@@ -14,7 +14,59 @@ public class WorkspaceController : ControllerBase
     public WorkspaceController(ZarsErpDbContext db) => _db = db;
 
     [HttpGet("health")]
-    public IActionResult Health() => Ok(new { status = "ok", app = "Zar's ERP API", version = "1.0.0", time = DateTime.UtcNow });
+    public IActionResult Health() => Ok(new { status = "ok", app = "Zar's ERP API", version = "1.1.0", time = DateTime.UtcNow });
+
+    [HttpGet("app/version")]
+    public async Task<IActionResult> GetAppVersion()
+    {
+        var settings = await _db.Settings.FirstOrDefaultAsync() ?? new WorkspaceSettings();
+        return Ok(new
+        {
+            latestVersion = string.IsNullOrWhiteSpace(settings.AppLatestVersion) ? "1.1.0" : settings.AppLatestVersion,
+            buildNumber = settings.AppBuildNumber > 0 ? settings.AppBuildNumber : 2,
+            releaseNotes = settings.AppReleaseNotes ?? "",
+            mandatory = settings.AppUpdateMandatory,
+            apkUrl = string.IsNullOrWhiteSpace(settings.AppApkUrl) ? "https://zarsbrain.zarstech.com/zars-brain.apk" : settings.AppApkUrl,
+            checkedAt = DateTime.UtcNow
+        });
+    }
+
+    public record PushAppUpdateDto(string? Version, int? BuildNumber, string? ReleaseNotes, bool? Mandatory, string? ApkUrl);
+
+    [HttpPost("app/push-update")]
+    public async Task<IActionResult> PushAppUpdate([FromBody] PushAppUpdateDto dto)
+    {
+        var curUser = HttpContext.Items["CurrentUser"] as TeamMember;
+        if (curUser == null || !string.Equals(curUser.SystemRole, "Admin", StringComparison.OrdinalIgnoreCase))
+            return StatusCode(403, new { error = "Only Admin can push app update notifications." });
+
+        var settings = await _db.Settings.FirstOrDefaultAsync();
+        if (settings == null) { settings = new WorkspaceSettings { Id = 1 }; _db.Settings.Add(settings); }
+
+        if (!string.IsNullOrWhiteSpace(dto.Version)) settings.AppLatestVersion = dto.Version.Trim();
+        settings.AppBuildNumber = dto.BuildNumber.HasValue && dto.BuildNumber.Value > 0
+            ? dto.BuildNumber.Value
+            : settings.AppBuildNumber + 1;
+        if (dto.ReleaseNotes != null) settings.AppReleaseNotes = dto.ReleaseNotes.Trim();
+        if (dto.Mandatory.HasValue) settings.AppUpdateMandatory = dto.Mandatory.Value;
+        if (!string.IsNullOrWhiteSpace(dto.ApkUrl)) settings.AppApkUrl = dto.ApkUrl.Trim();
+
+        _db.ActivityLogs.Add(new ActivityLog
+        {
+            Date = DateTime.Today.ToString("yyyy-MM-dd"),
+            Text = $"App update v{settings.AppLatestVersion} (build {settings.AppBuildNumber}) pushed to mobile users"
+        });
+        await _db.SaveChangesAsync();
+
+        return Ok(new
+        {
+            latestVersion = settings.AppLatestVersion,
+            buildNumber = settings.AppBuildNumber,
+            releaseNotes = settings.AppReleaseNotes,
+            mandatory = settings.AppUpdateMandatory,
+            apkUrl = settings.AppApkUrl
+        });
+    }
 
     [HttpGet("workspace")]
     public async Task<IActionResult> GetWorkspace()
@@ -112,6 +164,11 @@ public class WorkspaceController : ControllerBase
         if (input.NextQuoteNumber > 0) settings.NextQuoteNumber = input.NextQuoteNumber;
         if (input.NextProposalNumber > 0) settings.NextProposalNumber = input.NextProposalNumber;
         if (!string.IsNullOrWhiteSpace(input.Departments)) settings.Departments = input.Departments.Trim();
+        if (!string.IsNullOrWhiteSpace(input.AppLatestVersion)) settings.AppLatestVersion = input.AppLatestVersion.Trim();
+        if (input.AppBuildNumber > 0) settings.AppBuildNumber = input.AppBuildNumber;
+        if (input.AppReleaseNotes != null) settings.AppReleaseNotes = input.AppReleaseNotes.Trim();
+        settings.AppUpdateMandatory = input.AppUpdateMandatory;
+        if (!string.IsNullOrWhiteSpace(input.AppApkUrl)) settings.AppApkUrl = input.AppApkUrl.Trim();
 
         _db.ActivityLogs.Add(new ActivityLog { Date = DateTime.Today.ToString("yyyy-MM-dd"), Text = $"Company profile updated ({settings.CompanyName})" });
         await _db.SaveChangesAsync();

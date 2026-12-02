@@ -22,6 +22,11 @@ public class WorkspaceSettings
     public int NextQuoteNumber { get; set; } = 1044;
     public int NextProposalNumber { get; set; } = 210;
     public string Departments { get; set; } = "Management,Sales,Development,Support,Design";
+    public string AppLatestVersion { get; set; } = "1.1.0";
+    public int AppBuildNumber { get; set; } = 2;
+    public string AppReleaseNotes { get; set; } = "New Product Hub (Light & Dark mode), Company Profile setup, Quotation Terms & Conditions, and ERP workflow updates.";
+    public bool AppUpdateMandatory { get; set; } = false;
+    public string AppApkUrl { get; set; } = "https://zarsbrain.zarstech.com/zars-brain.apk";
 }
 
 public class TeamMember

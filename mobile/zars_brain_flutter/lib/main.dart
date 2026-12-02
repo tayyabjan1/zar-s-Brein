@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'screens/finance_screen.dart';
 import 'screens/goals_products_screens.dart';
 import 'screens/home_screen.dart';
@@ -158,8 +159,64 @@ class _MainShellState extends State<MainShell> {
         screen = MoreScreen(store: store);
     }
 
+    final upd = store.availableUpdate;
+    final showUpdateBar = store.hasAppUpdate && !store.updateBannerDismissed && upd != null;
+
     return Scaffold(
-      body: screen,
+      body: Column(
+        children: [
+          if (showUpdateBar)
+            SafeArea(
+              bottom: false,
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF5420A8), Color(0xFF8B35FF)]),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.system_update_rounded, color: Colors.white, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Update v${upd.latestVersion} available', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                          if (upd.releaseNotes.isNotEmpty)
+                            Text(upd.releaseNotes, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF5420A8),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: Size.zero,
+                      ),
+                      onPressed: () async {
+                        final u = Uri.tryParse(upd.apkUrl);
+                        if (u != null) await launchUrl(u, mode: LaunchMode.externalApplication);
+                      },
+                      child: const Text('Update', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                    ),
+                    if (!upd.mandatory)
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 18),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                        onPressed: store.dismissUpdateBanner,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          Expanded(child: screen),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: activeIdx < 0 ? 0 : activeIdx,
         backgroundColor: c.cell,
