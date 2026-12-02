@@ -120,7 +120,6 @@ export function ProductsView({
 
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('all');
-  const [drawerProduct, setDrawerProduct] = useState<Product | null>(null);
   const [fullPageProduct, setFullPageProduct] = useState<Product | null>(null);
   const [shareModalProduct, setShareModalProduct] = useState<Product | null>(null);
   const [mediaTab, setMediaTab] = useState<'video' | 'shots'>('video');
@@ -201,14 +200,12 @@ export function ProductsView({
   };
 
   const openFullPage = (p: Product) => {
-    setDrawerProduct(null);
     setFullPageProduct(p);
     setMediaTab(p.videoUrl ? 'video' : 'shots');
     setActiveImgIdx(0);
   };
 
   const openEdit = (p: Product) => {
-    setDrawerProduct(null);
     setIsNewModal(false);
     setEditing({ ...p, features: [...p.features], images: [...p.images] });
   };
@@ -223,9 +220,8 @@ export function ProductsView({
     .filter((a) => /product|pos|erp|software|release|price|demo/i.test(a.text))
     .slice(0, 4);
 
-  // Sync fullPageProduct / drawerProduct with latest data after edit
+  // Sync fullPageProduct with latest data after edit
   const liveFull = fullPageProduct ? products.find((x) => x.id === fullPageProduct.id) || null : null;
-  const liveDrawer = drawerProduct ? products.find((x) => x.id === drawerProduct.id) || null : null;
 
   // ===== FULL PRODUCT PAGE (ProductView.dc.html) =====
   if (liveFull) {
@@ -934,7 +930,7 @@ export function ProductsView({
                 return (
                   <article key={p.id} className="zb-card">
                     <button
-                      onClick={() => setDrawerProduct(p)}
+                      onClick={() => openFullPage(p)}
                       style={{
                         display: 'block',
                         width: '100%',
@@ -1077,101 +1073,6 @@ export function ProductsView({
           ))}
         </aside>
       </div>
-
-      {/* SLIDE-OVER DETAIL DRAWER */}
-      {liveDrawer && (
-        <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(4,3,8,.62)', display: 'flex', justifyContent: 'flex-end', zIndex: 60 }}
-          onClick={() => setDrawerProduct(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: 560,
-              height: '100%',
-              background: 'var(--zt-panel)',
-              color: 'var(--zt-text)',
-              borderLeft: '1px solid rgba(var(--zt-line), 0.18)',
-              boxShadow: '-24px 0 70px rgba(0,0,0,.45)',
-              overflowY: 'auto',
-              padding: '22px 26px 36px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 18,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, padding: '5px 11px', borderRadius: 99, background: 'rgba(139,53,255,.18)', color: 'var(--zt-acc)' }}>
-                {liveDrawer.category}
-              </span>
-              <span style={{ fontSize: 12, fontWeight: 600, padding: '5px 11px', borderRadius: 99, color: 'var(--zt-ok)', background: 'rgba(60,200,140,.12)' }}>
-                {liveDrawer.status}
-              </span>
-              <button
-                onClick={() => openFullPage(liveDrawer)}
-                style={{ marginLeft: 'auto', background: 'none', border: 0, color: 'var(--zt-acc)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}
-              >
-                Full page ↗
-              </button>
-              <button className="zb-ghost" onClick={() => openEdit(liveDrawer)} style={{ height: 36, padding: '0 12px', fontSize: 13 }}>
-                Edit
-              </button>
-              <button className="zb-ghost" onClick={() => setDrawerProduct(null)} style={{ width: 36, height: 36, fontSize: 16 }}>
-                ×
-              </button>
-            </div>
-
-            <div>
-              <h2 style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: '-0.025em' }}>{liveDrawer.name}</h2>
-              {liveDrawer.tagline && <p style={{ margin: '6px 0 0', fontSize: 14.5, color: 'var(--zt-t2)' }}>{liveDrawer.tagline}</p>}
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 12 }}>
-                <span className="zb-price-grad" style={{ fontSize: 28, fontWeight: 800 }}>
-                  {liveDrawer.price > 0 ? money(liveDrawer.price, cur) : 'Custom Pricing'}
-                </span>
-                <span style={{ fontSize: 12.5, color: 'var(--zt-muted)' }}>starting price</span>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <button
-                onClick={() => shareWhatsApp(liveDrawer)}
-                style={{ height: 44, padding: '0 18px', borderRadius: 12, border: 0, background: '#25A162', color: '#fff', fontWeight: 600, fontSize: 14, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 7 }}
-              >
-                <Icon name="whatsapp" size={16} />
-                Share on WhatsApp
-              </button>
-              <button className="zb-ghost" onClick={() => copyDetails(liveDrawer)} style={{ height: 44, padding: '0 15px', fontSize: 13.5 }}>
-                Copy details
-              </button>
-              <button className="zb-ghost" onClick={() => setShareModalProduct(liveDrawer)} style={{ height: 44, padding: '0 15px', fontSize: 13.5 }}>
-                Share kit
-              </button>
-            </div>
-
-            {liveDrawer.description && (
-              <div style={{ paddingTop: 14, borderTop: '1px solid rgba(var(--zt-line), 0.10)' }}>
-                <h3 style={{ margin: '0 0 8px', fontSize: 14, fontWeight: 700 }}>Overview</h3>
-                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: 'var(--zt-t3)' }}>{liveDrawer.description}</p>
-              </div>
-            )}
-
-            <div style={{ paddingTop: 14, borderTop: '1px solid rgba(var(--zt-line), 0.10)' }}>
-              <h3 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700 }}>Key Features ({liveDrawer.features.length})</h3>
-              <div style={{ display: 'grid', gap: 8 }}>
-                {liveDrawer.features.map((f, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, background: 'rgba(var(--zt-surf), 0.04)', border: '1px solid rgba(var(--zt-line), 0.10)' }}>
-                    <span style={{ width: 24, height: 24, borderRadius: 7, background: 'rgba(139,53,255,.22)', color: 'var(--zt-acc)', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700 }}>
-                      ✓
-                    </span>
-                    <span style={{ fontSize: 13.5, color: 'var(--zt-t4)' }}>{f}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* SHARE KIT MODAL */}
       {shareModalProduct && (
