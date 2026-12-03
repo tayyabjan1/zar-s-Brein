@@ -97,6 +97,7 @@ public class DocumentsController : ControllerBase
             Description = it.Description ?? "",
             Quantity = it.Quantity,
             Rate = it.Rate,
+            Unit = it.Unit ?? "",
             SortOrder = idx
         }).ToList();
 
@@ -164,6 +165,7 @@ public class DocumentsController : ControllerBase
                 Description = i.Description,
                 Quantity = i.Quantity,
                 Rate = i.Rate,
+                Unit = i.Unit,
                 SortOrder = idx
             }).ToList()
         };

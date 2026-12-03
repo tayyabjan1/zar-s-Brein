@@ -176,6 +176,7 @@ export interface QuotationItem {
   description: string;
   quantity: number;
   rate: number;
+  unit?: string;
   sortOrder?: number;
 }
 

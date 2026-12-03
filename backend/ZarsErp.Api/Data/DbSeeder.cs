@@ -143,6 +143,18 @@ public static class DbSeeder
                 if (!taskCols.Contains("ClientName")) await ExecAsync("ALTER TABLE Tasks ADD COLUMN ClientName TEXT NOT NULL DEFAULT '';");
             }
 
+            // Safely add Unit to QuotationItems
+            var qiCols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA table_info('QuotationItems');";
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    qiCols.Add(reader.GetString(1));
+            }
+            if (qiCols.Count > 0 && !qiCols.Contains("Unit"))
+                await ExecAsync("ALTER TABLE QuotationItems ADD COLUMN Unit TEXT NOT NULL DEFAULT '';");
+
             await ExecAsync(@"
                 CREATE TABLE IF NOT EXISTS UserSessions (
                     Token TEXT NOT NULL PRIMARY KEY,

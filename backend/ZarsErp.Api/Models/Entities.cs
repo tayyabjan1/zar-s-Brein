@@ -245,6 +245,7 @@ public class QuotationItem
     public string Description { get; set; } = string.Empty;
     public decimal Quantity { get; set; } = 1;
     public decimal Rate { get; set; }
+    public string Unit { get; set; } = string.Empty; // e.g. per branch, per month, per day, one-time
     public int SortOrder { get; set; }
 
     [JsonIgnore]

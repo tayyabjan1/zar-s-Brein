@@ -217,6 +217,18 @@ export function QuotationsView({
         <div className="sm muted" style={{ margin: '6px 0' }}>
           Line items
         </div>
+        <datalist id="quote-price-units">
+          <option value="per branch" />
+          <option value="per month" />
+          <option value="per day" />
+          <option value="per year" />
+          <option value="per user" />
+          <option value="per device" />
+          <option value="per terminal" />
+          <option value="per outlet" />
+          <option value="one-time" />
+          <option value="per hour" />
+        </datalist>
         {draft.items.map((item, idx) => (
           <div key={idx} className="line">
             <input
@@ -253,6 +265,18 @@ export function QuotationsView({
               }}
               onBlur={() => saveQuote(draft)}
             />
+            <input
+              list="quote-price-units"
+              placeholder="per month / branch"
+              aria-label="Price unit"
+              value={item.unit || ''}
+              onChange={(e) => {
+                const items = [...draft.items];
+                items[idx] = { ...items[idx], unit: e.target.value };
+                setDraft({ ...draft, items });
+              }}
+              onBlur={() => saveQuote(draft)}
+            />
             <span className="amt">{compactMoney((item.quantity || 0) * (item.rate || 0), cur)}</span>
             <button
               className="ib"
@@ -268,7 +292,7 @@ export function QuotationsView({
         ))}
         <button
           className="btn sm"
-          onClick={() => saveQuote({ ...draft, items: [...draft.items, { description: '', quantity: 1, rate: 0 }] })}
+          onClick={() => saveQuote({ ...draft, items: [...draft.items, { description: '', quantity: 1, rate: 0, unit: '' }] })}
         >
           <Icon name="plus" size={14} />
           Add line
@@ -435,8 +459,14 @@ export function QuotationsView({
                 <tr key={idx}>
                   <td>{i.description}</td>
                   <td className="num">{i.quantity}</td>
-                  <td className="num">{money(i.rate, cur)}</td>
-                  <td className="num">{money((i.quantity || 0) * (i.rate || 0), cur)}</td>
+                  <td className="num">
+                    {money(i.rate, cur)}
+                    {i.unit?.trim() ? <span style={{ color: '#6e6e73', fontSize: 11 }}> / {i.unit.trim()}</span> : null}
+                  </td>
+                  <td className="num">
+                    {money((i.quantity || 0) * (i.rate || 0), cur)}
+                    {i.unit?.trim() ? <span style={{ color: '#6e6e73', fontSize: 11 }}> {i.unit.trim()}</span> : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
